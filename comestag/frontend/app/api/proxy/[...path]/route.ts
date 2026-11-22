@@ -64,6 +64,19 @@ export async function GET(
 
     const contentType = response.headers.get("content-type");
 
+    // For Server-Sent Events (SSE) / live streams, stream the body directly without buffering
+    if (contentType && contentType.includes("text/event-stream")) {
+      return new NextResponse(response.body, {
+        status: response.status,
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache, no-transform",
+          "Connection": "keep-alive",
+          "X-Accel-Buffering": "no",
+        },
+      });
+    }
+
     // For media files (images, videos, etc.), return the binary data directly
     if (contentType && (contentType.startsWith("image/") || contentType.startsWith("video/") || contentType.startsWith("audio/"))) {
       const buffer = await response.arrayBuffer();

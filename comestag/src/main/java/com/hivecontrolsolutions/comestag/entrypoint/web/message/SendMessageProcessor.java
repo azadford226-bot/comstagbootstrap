@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -58,13 +59,14 @@ public class SendMessageProcessor {
         var senderAccount = accountPort.getById(message.getSenderId()).orElse(null);
         String senderName = senderAccount != null ? senderAccount.getDisplayName() : "Unknown User";
         
+        Instant createdAt = message.getCreatedAt() != null ? message.getCreatedAt() : java.time.Instant.now();
         var response = new MessageResponse(
                 message.getId(),
                 message.getConversationId(),
                 message.getSenderId(),
                 senderName,
                 message.getContent(),
-                message.getCreatedAt(),
+                createdAt,
                 message.isRead(),
                 message.getReadAt(),
                 message.isPinned(),
@@ -87,7 +89,7 @@ public class SendMessageProcessor {
                 messageData.put("senderId", message.getSenderId().toString());
                 messageData.put("senderName", senderName);
                 messageData.put("content", message.getContent());
-                messageData.put("timestamp", message.getCreatedAt().toString());
+                messageData.put("timestamp", createdAt.toString());
                 messageData.put("read", message.isRead());
                 if (message.getReadAt() != null) {
                     messageData.put("readAt", message.getReadAt().toString());
