@@ -36,6 +36,10 @@ public class MessagePinProcessor {
             @PathVariable UUID messageId) {
         var entity = messageRepository.findById(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        var conversation = conversationPort.findById(entity.getConversationId()).orElse(null);
+        if (conversation == null || (!conversation.getParticipant1Id().equals(currentUserId) && !conversation.getParticipant2Id().equals(currentUserId))) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
+        }
         entity.setPinned(true);
         entity.setPinnedAt(Instant.now());
         entity.setPinnedBy(currentUserId);
@@ -55,6 +59,10 @@ public class MessagePinProcessor {
             @PathVariable UUID messageId) {
         var entity = messageRepository.findById(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        var conversation = conversationPort.findById(entity.getConversationId()).orElse(null);
+        if (conversation == null || (!conversation.getParticipant1Id().equals(currentUserId) && !conversation.getParticipant2Id().equals(currentUserId))) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
+        }
         entity.setPinned(false);
         entity.setPinnedAt(null);
         entity.setPinnedBy(null);

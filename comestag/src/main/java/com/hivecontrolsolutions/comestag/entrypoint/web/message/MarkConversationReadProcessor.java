@@ -34,21 +34,27 @@ public class MarkConversationReadProcessor {
             @CurrentUserId UUID currentUserId,
             @PathVariable UUID conversationId) {
 
+        var conversation = conversationPort.findById(conversationId).orElse(null);
+        if (conversation == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!conversation.getParticipant1Id().equals(currentUserId) && !conversation.getParticipant2Id().equals(currentUserId)) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
+        }
+
         var input = new MarkConversationReadUseCase.Input(conversationId, currentUserId);
         useCase.execute(input);
 
         // Emit real-time read receipt to the other participant
         try {
-            conversationPort.findById(conversationId).ifPresent(c -> {
-                UUID recipientId = c.getParticipant1Id().equals(currentUserId)
-                        ? c.getParticipant2Id()
-                        : c.getParticipant1Id();
-                messageSseRegistry.emit(recipientId, "conversation_read", Map.of(
-                        "conversationId", conversationId.toString(),
-                        "readBy", currentUserId.toString(),
-                        "readAt", Instant.now().toString()
-                ));
-            });
+            UUID recipientId = conversation.getParticipant1Id().equals(currentUserId)
+                    ? conversation.getParticipant2Id()
+                    : conversation.getParticipant1Id();
+            messageSseRegistry.emit(recipientId, "conversation_read", Map.of(
+                    "conversationId", conversationId.toString(),
+                    "readBy", currentUserId.toString(),
+                    "readAt", Instant.now().toString()
+            ));
         } catch (Exception ignored) {
         }
 

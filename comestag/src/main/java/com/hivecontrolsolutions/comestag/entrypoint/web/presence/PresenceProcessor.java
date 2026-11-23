@@ -59,15 +59,17 @@ public class PresenceProcessor {
                 UUID conversationId = UUID.fromString(String.valueOf(body.get("conversationId")));
                 boolean isTyping = Boolean.parseBoolean(String.valueOf(body.get("typing")));
                 conversationPort.findById(conversationId).ifPresent(c -> {
-                    UUID recipientId = c.getParticipant1Id().equals(currentUserId)
-                            ? c.getParticipant2Id()
-                            : c.getParticipant1Id();
-                    Map<String, Object> eventData = Map.of(
-                            "conversationId", conversationId.toString(),
-                            "userId", currentUserId.toString(),
-                            "typing", isTyping
-                    );
-                    messageSseRegistry.emit(recipientId, "typing", eventData);
+                    if (c.getParticipant1Id().equals(currentUserId) || c.getParticipant2Id().equals(currentUserId)) {
+                        UUID recipientId = c.getParticipant1Id().equals(currentUserId)
+                                ? c.getParticipant2Id()
+                                : c.getParticipant1Id();
+                        Map<String, Object> eventData = Map.of(
+                                "conversationId", conversationId.toString(),
+                                "userId", currentUserId.toString(),
+                                "typing", isTyping
+                        );
+                        messageSseRegistry.emit(recipientId, "typing", eventData);
+                    }
                 });
             } catch (Exception ignored) {
             }
