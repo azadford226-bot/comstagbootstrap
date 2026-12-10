@@ -89,9 +89,11 @@ the existing unified Dockerfile is not the deployment path described here.
 
 ### Provision an administrator
 
-New organizations stay pending until an administrator approves them in
-`/admin/dashboard`; until then they can only edit their profile. The seeded
-administrator accounts are locked, so create your own before launch. Generate a
+New organizations are activated as soon as they open the verification link
+emailed at signup. To require an administrator's approval instead, set
+`ORG_AUTO_APPROVE=false` on Railway; organizations then stay pending until
+approved in `/admin/dashboard` and can only edit their profile meanwhile. The
+seeded administrator accounts are locked, so create your own before launch. Generate a
 BCrypt hash of a strong password on a trusted machine, for example with
 `htpasswd -bnBC 10 "" 'YOUR-PASSWORD' | tr -d ':\n'`, then run this in the
 production database (replace both placeholders):
@@ -131,9 +133,10 @@ organization activates its account and emails it a sign-in link.
    Confirm long-lived message streams, uploads and upstream errors through
    Vercel, not just the health endpoint. Minimum launch smoke test:
    - Register two organizations; open the emailed verification links; sign
-     in with the emailed codes and confirm both land on the review page.
-   - As the administrator, approve both from the Pending Organizations tab;
-     confirm the approval emails arrive and both reach `/dashboard`.
+     in with the emailed codes and confirm both reach `/dashboard`. (With
+     `ORG_AUTO_APPROVE=false` they land on the review page instead; approve
+     both from the admin Pending Organizations tab and confirm the approval
+     emails arrive.)
    - Upload a profile picture and a large phone photo on `/profile/edit`;
      reload `/profile` and confirm both display.
    - Open Messages in two browsers. Send from one account and confirm the other

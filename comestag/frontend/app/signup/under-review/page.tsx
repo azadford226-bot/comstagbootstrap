@@ -41,7 +41,7 @@ export default function UnderReviewPage() {
               Thank You for Registering!
             </h2>
             <p className="text-lg sm:text-xl md:text-[24px] text-text-body max-w-2xl mx-auto">
-              Your request is currently under review
+              One more step: confirm your email address
             </p>
           </div>
 
@@ -57,23 +57,19 @@ export default function UnderReviewPage() {
                   activate your account.
                 </p>
               </div>
-              <p className="text-base md:text-lg text-text-dark">
-                We&apos;re reviewing your organization&apos;s information to
-                ensure the quality and security of our community.
-              </p>
-              <p className="text-base md:text-lg text-text-dark">
-                You will receive an email notification once your account has
-                been approved. This typically takes 1-2 business days.
-              </p>
               <p className="text-base md:text-lg text-text-dark font-medium">
                 What happens next:
               </p>
               <ul className="list-disc list-inside space-y-2 text-base md:text-lg text-text-dark ml-4">
-                <li>Verify your email address by clicking the link sent to you</li>
-                <li>Our team will verify your organization details</li>
-                <li>You&apos;ll receive an email confirmation upon approval</li>
-                <li>You can then log in and start using ComStag</li>
+                <li>Open the email from ComStag and click the verification link</li>
+                <li>Sign in with your email and password</li>
+                <li>Enter the 6-digit code we email you to finish signing in</li>
               </ul>
+              <p className="text-sm md:text-base text-text-body">
+                Already verified and still seeing this page? Your organization
+                may need a quick review by our team; we&apos;ll email you once
+                it&apos;s approved.
+              </p>
             </div>
           </div>
 
