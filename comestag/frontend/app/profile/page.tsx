@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Image from "next/image";
+import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
 import { useAuth } from "@/hooks/use-auth";
 import Link from "next/link";
 import {
@@ -627,7 +627,7 @@ export default function ProfilePage() {
                                     key={mediaId}
                                     className="relative aspect-video bg-gray-200 rounded overflow-hidden"
                                   >
-                                    <Image
+                                    <AuthenticatedImage
                                       src={getMediaUrl(mediaId)}
                                       alt="Story media"
                                       fill

@@ -80,7 +80,7 @@ function Footer() {
           {/* Bottom Footer */}
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 md:pt-8 border-t border-[rgba(255,255,255,0.1)]">
             <p className="text-off-white text-xs md:text-[14px] font-normal leading-3.5">
-              © 2025 ComStag. All rights reserved.
+              © {new Date().getFullYear()} ComStag. All rights reserved.
             </p>
             <div className="flex items-center gap-4 md:gap-6">
               {/* Social icons - placeholder */}

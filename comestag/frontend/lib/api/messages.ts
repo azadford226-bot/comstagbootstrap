@@ -7,6 +7,7 @@ import {
 import { logger } from "@/lib/logger";
 import { getAccessToken } from "../secure-storage";
 import { isDevMode } from "../dev-auth";
+import { refreshAccessToken } from "./auth";
 
 // Message types
 export interface Message {
@@ -398,6 +399,8 @@ export interface MessageStreamCallbacks {
   onPin?: (conversationId: string, messageId: string, pinned: boolean, pinnedBy?: string) => void;
   onError?: (error: Error) => void;
   onStatusChange?: (status: "connected" | "reconnecting" | "disconnected") => void;
+  /** Called after the stream recovers from a drop; events sent meanwhile were missed. */
+  onReconnected?: () => void;
 }
 
 /**
@@ -441,6 +444,7 @@ export function connectMessageStreamAuthenticated(
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     let retryDelay = 1000;
     let isAborted = false;
+    let hasConnected = false;
 
     masterAbortController.signal.addEventListener("abort", () => {
       isAborted = true;
@@ -452,21 +456,37 @@ export function connectMessageStreamAuthenticated(
     const connect = async () => {
       if (isAborted) return;
 
+      // Signed out (or refresh failed): stop instead of retrying forever.
+      const currentToken = getAccessToken();
+      if (!currentToken) {
+        callbacks.onStatusChange?.("disconnected");
+        return;
+      }
+
       currentFetchAbort = new AbortController();
 
       try {
+        // Read the token per attempt so reconnects use refreshed credentials.
         const response = await fetch(url, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${currentToken}`,
             Accept: "text/event-stream",
           },
           signal: currentFetchAbort.signal,
         });
 
+        if (response.status === 401) {
+          await refreshAccessToken();
+        }
         if (!response.ok) {
           throw new Error(`SSE connection failed: ${response.status}`);
         }
+
+        if (hasConnected) {
+          callbacks.onReconnected?.();
+        }
+        hasConnected = true;
 
         const reader = response.body?.getReader();
         const decoder = new TextDecoder();
@@ -496,11 +516,23 @@ export function connectMessageStreamAuthenticated(
             const trimmedLine = line.trim();
             if (!trimmedLine) continue;
 
-            if (trimmedLine.startsWith("event: ")) {
-              eventType = trimmedLine.slice(7).trim();
-            } else if (trimmedLine.startsWith("data: ")) {
+            // SSE fields are "name:value" with an optional single space; Spring omits it.
+            const field = /^(event|data):\s?(.*)$/.exec(trimmedLine);
+            if (field?.[1] === "event") {
+              eventType = field[2].trim();
+            } else if (field?.[1] === "data") {
+              const dataStr = field[2];
+
+              if (eventType === "connected") {
+                logger.info("Connected to message stream");
+                callbacks.onStatusChange?.("connected");
+                continue;
+              }
+              if (eventType === "heartbeat") {
+                continue;
+              }
+
               try {
-                const dataStr = trimmedLine.slice(6);
                 const data = JSON.parse(dataStr);
 
                 if (eventType === "new_message" || eventType === "message_sent") {
@@ -545,11 +577,6 @@ export function connectMessageStreamAuthenticated(
                       data.pinnedBy
                     );
                   }
-                } else if (eventType === "connected") {
-                  logger.info("Connected to message stream");
-                  callbacks.onStatusChange?.("connected");
-                } else if (eventType === "heartbeat") {
-                  // Ignore heartbeat
                 }
               } catch (e) {
                 logger.error("Error parsing SSE data", e, { line: trimmedLine });

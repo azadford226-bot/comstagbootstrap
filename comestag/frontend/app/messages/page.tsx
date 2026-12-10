@@ -249,6 +249,10 @@ function MessagesPage() {
     if (selectedConversation) {
       if (selectedConversation.id) {
         loadMessages(selectedConversation.id);
+        const openedId = selectedConversation.id;
+        setConversations((prev) =>
+          prev.map((conv) => (conv.id === openedId && conv.unreadCount ? { ...conv, unreadCount: 0 } : conv))
+        );
         // Mark conversation as read when selected (skip in dev mode or if backend unavailable)
         if (!isDevMode()) {
           markConversationAsRead(selectedConversation.id).catch((error) => {
@@ -323,6 +327,7 @@ function MessagesPage() {
         }
 
         // Update conversation list to show new message
+        const isOwnMessage = !!myAccountId && message.senderId === myAccountId;
         setConversations((prev) => {
           const exists = prev.some((conv) => conv.id === conversationId);
           if (!exists) {
@@ -336,7 +341,7 @@ function MessagesPage() {
                   lastMessage: message.content,
                   lastMessageTime: message.timestamp,
                   lastMessageSenderId: message.senderId,
-                  unreadCount: isCurrent ? 0 : conv.unreadCount + 1,
+                  unreadCount: isCurrent || isOwnMessage ? 0 : conv.unreadCount + 1,
                 }
               : conv
           );
@@ -378,6 +383,12 @@ function MessagesPage() {
       },
       onStatusChange: (status) => {
         setStreamStatus(status);
+      },
+      onReconnected: () => {
+        // Catch up on anything sent while the stream was down.
+        loadConversations();
+        const current = selectedConversationRef.current;
+        if (current?.id) loadMessages(current.id, false);
       },
       onError: (error) => {
         logger.error("Message stream error", error);
@@ -497,9 +508,12 @@ function MessagesPage() {
       );
 
       if (result.success && result.data) {
-        // Replace temp message with real one
+        // Replace temp message with real one; the live stream may already have added it.
+        const sent = result.data;
         setMessages((prev) =>
-          prev.map((msg) => (msg.id === tempMessage.id ? result.data! : msg))
+          prev.some((msg) => msg.id === sent.id)
+            ? prev.filter((msg) => msg.id !== tempMessage.id)
+            : prev.map((msg) => (msg.id === tempMessage.id ? sent : msg))
         );
 
         // Update conversation list
@@ -598,7 +612,12 @@ function MessagesPage() {
               Organization threads — company-to-company, tied to RFQs and deals when applicable
             </p>
           </div>
-          <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+          <button
+            type="button"
+            onClick={() => setShowNewMessage(true)}
+            aria-label="New message"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+          >
             <Plus className="w-5 h-5 text-gray-600" />
           </button>
         </div>

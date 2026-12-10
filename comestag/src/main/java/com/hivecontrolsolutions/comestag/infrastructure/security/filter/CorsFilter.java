@@ -46,7 +46,14 @@ public class CorsFilter extends OncePerRequestFilter {
             if (originAllowed && origin != null) {
                 response.setHeader("Access-Control-Allow-Origin", origin);
                 response.setHeader("Access-Control-Allow-Methods", String.join(", ", config.getAllowedMethods()));
-                response.setHeader("Access-Control-Allow-Headers", String.join(", ", config.getAllowedHeaders()));
+                String requestedHeaders = request.getHeader("Access-Control-Request-Headers");
+                if (config.getAllowedHeaders().contains("*") && requestedHeaders != null) {
+                    response.setHeader("Access-Control-Allow-Headers", requestedHeaders);
+                } else {
+                    response.setHeader("Access-Control-Allow-Headers", String.join(", ", config.getAllowedHeaders()));
+                }
+                response.addHeader("Vary", "Origin");
+                response.addHeader("Vary", "Access-Control-Request-Headers");
                 response.setHeader("Access-Control-Allow-Credentials", String.valueOf(config.getAllowCredentials()));
                 response.setHeader("Access-Control-Max-Age", String.valueOf(config.getMaxAge()));
                 response.setStatus(HttpServletResponse.SC_OK);

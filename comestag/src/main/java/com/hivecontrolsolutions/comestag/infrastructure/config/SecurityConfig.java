@@ -23,6 +23,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.http.HttpMethod;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.util.Arrays;
@@ -103,6 +104,9 @@ public class SecurityConfig {
                         (request, response, authException) ->
                                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized")))
                 .authorizeHttpRequests(reg -> reg
+                        // Async (SSE) and error re-dispatches belong to a request that was already
+                        // authorized; the stateless JWT context is not present on those dispatches.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         // Allow OPTIONS requests for CORS preflight - must be first
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Allow static frontend resources
@@ -128,6 +132,7 @@ public class SecurityConfig {
                         ).permitAll()
                         // Allow actuator health endpoint (needed for Railway health checks)
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Allow API endpoints that don't require auth
                         .requestMatchers("/v1/auth/**", "/home/dynamic", "/v1/contact", "/v1/billing/webhook").permitAll()
                         // Allow frontend routes (SPA) - frontend handles its own auth

@@ -100,7 +100,10 @@ export async function authenticatedFetch(
     isFormData,
   });
 
-  const base = getApiBaseUrl();
+  const directMediaBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  const base = isFormData && endpoint.startsWith("/v1/media/") && directMediaBase
+    ? directMediaBase
+    : getApiBaseUrl();
   let response: Response;
   try {
     response = await fetch(`${base}${endpoint}`, {

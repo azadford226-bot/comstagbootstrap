@@ -1,14 +1,6 @@
 import { authenticatedGet, authenticatedPost } from "./api-client";
 import { logger } from "@/lib/logger";
 
-function getApiBaseUrl(): string {
-  if (process.env.NEXT_PUBLIC_USE_PROXY === "true") return "/api/proxy";
-  if (typeof window !== "undefined" && window.location?.hostname?.includes("vercel.app")) {
-    return "/api/proxy";
-  }
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "";
-}
-const API_BASE_URL = getApiBaseUrl();
 
 const ADMIN_ENDPOINTS = {
   STATS: "/v1/admin/stats",
@@ -71,7 +63,7 @@ export interface Conversation {
 export async function getAdminStats(): Promise<AdminStats | null> {
   try {
     const response = await authenticatedGet<AdminStats>(
-      `${API_BASE_URL}${ADMIN_ENDPOINTS.STATS}`
+      `${ADMIN_ENDPOINTS.STATS}`
     );
     return response.success && response.data ? response.data : null;
   } catch (error) {
@@ -80,113 +72,79 @@ export async function getAdminStats(): Promise<AdminStats | null> {
   }
 }
 
-export async function listOrganizations(page: number = 0): Promise<{
-  content: Organization[];
+interface AdminPage<T> {
+  content: T[];
   totalElements: number;
   totalPages: number;
-}> {
-  try {
-    const response = await authenticatedGet<{
-      content: Organization[];
-      totalElements: number;
-      totalPages: number;
-    }>(`${API_BASE_URL}${ADMIN_ENDPOINTS.ORGANIZATIONS}?page=${page}`);
-    return response.success && response.data 
-      ? response.data 
-      : { content: [], totalElements: 0, totalPages: 0 };
-  } catch (error) {
-    logger.error("Failed to list organizations", error);
-    return { content: [], totalElements: 0, totalPages: 0 };
-  }
 }
 
-export async function listPendingOrganizations(page: number = 0): Promise<{
-  content: Organization[];
-  totalElements: number;
-  totalPages: number;
-}> {
+// Backend admin lists return PageResult: { items, page, size, totalItems, totalPages }.
+interface PageResult<T> {
+  items?: T[];
+  totalItems?: number;
+  totalPages?: number;
+}
+
+async function getAdminPage<T>(endpoint: string, label: string): Promise<AdminPage<T>> {
   try {
-    const response = await authenticatedGet<{
-      content: Organization[];
-      totalElements: number;
-      totalPages: number;
-    }>(`${API_BASE_URL}${ADMIN_ENDPOINTS.PENDING_ORGANIZATIONS}?page=${page}`);
-    return response.success && response.data 
-      ? response.data 
-      : { content: [], totalElements: 0, totalPages: 0 };
+    const response = await authenticatedGet<PageResult<T>>(endpoint);
+    if (response.success && response.data) {
+      return {
+        content: response.data.items ?? [],
+        totalElements: response.data.totalItems ?? 0,
+        totalPages: response.data.totalPages ?? 0,
+      };
+    }
   } catch (error) {
-    logger.error("Failed to list pending organizations", error);
-    return { content: [], totalElements: 0, totalPages: 0 };
+    logger.error(`Failed to list ${label}`, error);
   }
+  return { content: [], totalElements: 0, totalPages: 0 };
+}
+
+export function listOrganizations(page: number = 0): Promise<AdminPage<Organization>> {
+  return getAdminPage(`${ADMIN_ENDPOINTS.ORGANIZATIONS}?page=${page}`, "organizations");
+}
+
+export function listPendingOrganizations(page: number = 0): Promise<AdminPage<Organization>> {
+  return getAdminPage(`${ADMIN_ENDPOINTS.PENDING_ORGANIZATIONS}?page=${page}`, "pending organizations");
 }
 
 export async function approveOrganization(orgId: string): Promise<boolean> {
   try {
-    await authenticatedPost(
-      `${API_BASE_URL}${ADMIN_ENDPOINTS.APPROVE_ORGANIZATION(orgId)}`,
+    const response = await authenticatedPost(
+      `${ADMIN_ENDPOINTS.APPROVE_ORGANIZATION(orgId)}`,
       {}
     );
-    return true;
+    return response.success;
   } catch (error) {
     logger.error("Failed to approve organization", error);
     return false;
   }
 }
 
-export async function listContactMessages(
+export function listContactMessages(
   page: number = 0,
   unreadOnly: boolean = false
-): Promise<{
-  content: ContactMessage[];
-  totalElements: number;
-  totalPages: number;
-}> {
-  try {
-    const response = await authenticatedGet<{
-      content: ContactMessage[];
-      totalElements: number;
-      totalPages: number;
-    }>(
-      `${API_BASE_URL}${ADMIN_ENDPOINTS.CONTACT_MESSAGES}?page=${page}&unreadOnly=${unreadOnly}`
-    );
-    return response.success && response.data 
-      ? response.data 
-      : { content: [], totalElements: 0, totalPages: 0 };
-  } catch (error) {
-    logger.error("Failed to list contact messages", error);
-    return { content: [], totalElements: 0, totalPages: 0 };
-  }
+): Promise<AdminPage<ContactMessage>> {
+  return getAdminPage(
+    `${ADMIN_ENDPOINTS.CONTACT_MESSAGES}?page=${page}&unreadOnly=${unreadOnly}`,
+    "contact messages"
+  );
 }
 
 export async function markContactMessageRead(messageId: string): Promise<boolean> {
   try {
-    await authenticatedPost(
-      `${API_BASE_URL}${ADMIN_ENDPOINTS.MARK_CONTACT_READ(messageId)}`,
+    const response = await authenticatedPost(
+      `${ADMIN_ENDPOINTS.MARK_CONTACT_READ(messageId)}`,
       {}
     );
-    return true;
+    return response.success;
   } catch (error) {
     logger.error("Failed to mark contact message as read", error);
     return false;
   }
 }
 
-export async function listAllConversations(page: number = 0): Promise<{
-  content: Conversation[];
-  totalElements: number;
-  totalPages: number;
-}> {
-  try {
-    const response = await authenticatedGet<{
-      content: Conversation[];
-      totalElements: number;
-      totalPages: number;
-    }>(`${API_BASE_URL}${ADMIN_ENDPOINTS.CONVERSATIONS}?page=${page}`);
-    return response.success && response.data 
-      ? response.data 
-      : { content: [], totalElements: 0, totalPages: 0 };
-  } catch (error) {
-    logger.error("Failed to list conversations", error);
-    return { content: [], totalElements: 0, totalPages: 0 };
-  }
+export function listAllConversations(page: number = 0): Promise<AdminPage<Conversation>> {
+  return getAdminPage(`${ADMIN_ENDPOINTS.CONVERSATIONS}?page=${page}`, "conversations");
 }

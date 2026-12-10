@@ -49,4 +49,10 @@ public class MessageAdapter implements MessagePort {
     public long countUnreadMessages(UUID conversationId, UUID userId) {
         return repo.countUnreadMessages(conversationId, userId);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<MessageDm> findById(UUID messageId) {
+        return repo.findById(messageId).map(MessageEntity::toDm);
+    }
 }
