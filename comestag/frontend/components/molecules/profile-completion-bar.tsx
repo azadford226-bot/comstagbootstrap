@@ -11,31 +11,33 @@ const DISMISS_KEY = "comestag_profile_completion_bar_dismissed";
 /** Thin progress indicator for org users until profile is sufficiently complete */
 export default function ProfileCompletionBar() {
   const [pct, setPct] = useState<number | null>(null);
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
+  const [hidden, setHidden] = useState(() => {
     try {
-      if (localStorage.getItem(DISMISS_KEY) === "1") setHidden(true);
+      return typeof window !== "undefined" && localStorage.getItem(DISMISS_KEY) === "1";
     } catch {
-      /* ignore */
+      return false;
     }
-  }, []);
+  });
 
   useEffect(() => {
     if (hidden) return;
-    if (!getAccessToken()) {
-      setPct(null);
-      return;
-    }
+    if (!getAccessToken()) return;
+    let cancelled = false;
     getProfile()
       .then((res) => {
+        if (cancelled) return;
         if (res.success && res.data && isOrganizationProfile(res.data)) {
           setPct(organizationProfileCompletionPercent(res.data));
         } else {
           setPct(null);
         }
       })
-      .catch(() => setPct(null));
+      .catch(() => {
+        if (!cancelled) setPct(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [hidden]);
 
   if (hidden || pct === null || pct >= 80) return null;

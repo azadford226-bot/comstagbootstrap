@@ -57,7 +57,10 @@ export default function DomainVerificationBanner() {
   }, []);
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   if (dismissed || !show) return null;

@@ -96,12 +96,8 @@ export default function RFQPage() {
   const [rfqSubscriptions, setRfqSubscriptions] = useState<RfqSubscription[]>([])
   const [subKeyword, setSubKeyword] = useState('')
   const [subCategory, setSubCategory] = useState('')
-  const [filterPresets, setFilterPresets] = useState<RfqFilterPreset[]>([])
+  const [filterPresets, setFilterPresets] = useState<RfqFilterPreset[]>(() => loadPresets())
   const [presetName, setPresetName] = useState('')
-
-  useEffect(() => {
-    setFilterPresets(loadPresets())
-  }, [])
 
   const [formData, setFormData] = useState({
     title: '',
@@ -148,21 +144,24 @@ export default function RFQPage() {
   }, [filter, statusFilter])
 
   useEffect(() => {
-    fetchRFQs()
-    if (isDevMode()) {
-      setUserProfile(DEV_MOCK_PROFILE)
-      setRfqSubscriptions([])
-      return
-    }
-
-    getProfile().then((res) => {
-      if (res.success && res.data && isOrganizationProfile(res.data)) {
-        setUserProfile(res.data);
+    const timer = setTimeout(() => {
+      void fetchRFQs()
+      if (isDevMode()) {
+        setUserProfile(DEV_MOCK_PROFILE)
+        setRfqSubscriptions([])
+        return
       }
-    }).catch(() => {});
-    listRfqSubscriptions().then((res) => {
-      if (res.success && Array.isArray(res.data)) setRfqSubscriptions(res.data)
-    }).catch(() => {})
+
+      getProfile().then((res) => {
+        if (res.success && res.data && isOrganizationProfile(res.data)) {
+          setUserProfile(res.data);
+        }
+      }).catch(() => {});
+      listRfqSubscriptions().then((res) => {
+        if (res.success && Array.isArray(res.data)) setRfqSubscriptions(res.data)
+      }).catch(() => {})
+    }, 0)
+    return () => clearTimeout(timer)
   }, [fetchRFQs])
 
   const handleCreate = async () => {
@@ -216,6 +215,7 @@ export default function RFQPage() {
     setIsCreating(false)
   }
 
+  const [nowMs] = useState(() => Date.now());
   const computeMatchScore = (rfq: Rfq): number => {
     if (rfq.isOwner) return 0;
     let score = 50;
@@ -233,7 +233,7 @@ export default function RFQPage() {
       score += Math.min(20, overlap * 7);
     }
     if (rfq.deadline) {
-      const daysLeft = Math.max(0, (new Date(rfq.deadline).getTime() - Date.now()) / 86400000);
+      const daysLeft = Math.max(0, (new Date(rfq.deadline).getTime() - nowMs) / 86400000);
       if (daysLeft > 0 && daysLeft < 14) score += 15;
       else if (daysLeft >= 14 && daysLeft < 60) score += 10;
     }

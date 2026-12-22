@@ -35,7 +35,10 @@ export function Step1({
   const [latestEstablishmentDate, setLatestEstablishmentDate] = useState("");
 
   useEffect(() => {
-    setLatestEstablishmentDate(new Date().toISOString().split("T")[0]);
+    const timer = setTimeout(() => {
+      setLatestEstablishmentDate(new Date().toISOString().split("T")[0]);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   return (
@@ -44,7 +47,7 @@ export function Step1({
         Organization Details
       </h3>
       <p className="text-[16px] font-light text-text-dark mb-[75px]">
-        Let&apos;s start with your the basics info about the organization
+        Let&apos;s start with the basic information about your organization
       </p>
 
       <div className="flex flex-col gap-[27px]">

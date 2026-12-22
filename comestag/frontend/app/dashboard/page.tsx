@@ -23,6 +23,7 @@ const showFeedSponsoredSlot =
 import Button from "@/components/atoms/button";
 import OnboardingChecklist from "@/components/molecules/onboarding-checklist";
 import DomainVerificationBanner from "@/components/molecules/domain-verification-banner";
+import BillingTrialBanner from "@/components/molecules/billing-trial-banner";
 
 export default function DashboardPage() {
   const { user } = useAuth(true);
@@ -261,6 +262,7 @@ export default function DashboardPage() {
           <DashboardSkeleton />
         ) : (
           <div className="space-y-6">
+            {user?.userType === "ORGANIZATION" && <BillingTrialBanner />}
             <DomainVerificationBanner />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left Column - Company Profile Card */}

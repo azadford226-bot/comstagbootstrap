@@ -8,7 +8,7 @@ Comstag charges organization accounts $49 USD per month after a 90-day trial. Th
 2. Copy the Price ID, which begins with `price_`.
 3. Enable the Stripe Customer Portal and allow customers to cancel subscriptions if that is the desired policy.
 4. Create a webhook endpoint at `https://<api-domain>/v1/billing/webhook`.
-5. Subscribe it to `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`.
+5. Subscribe it to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`.
 
 ## Deployment variables
 
@@ -18,7 +18,7 @@ Set these values in Railway or the backend hosting provider. Do not commit them 
 STRIPE_SECRET_KEY=sk_live_...
 STRIPE_PRICE_ID=price_...
 STRIPE_WEBHOOK_SECRET=whsec_...
-APP_BASE_URL=https://www.comstag.com
+FRONTEND_URL=https://www.comstag.com
 ```
 
 Use test-mode equivalents while validating. The webhook secret comes from the endpoint, not from the API key.

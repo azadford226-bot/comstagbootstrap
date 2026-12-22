@@ -373,10 +373,12 @@ export const PostCard: React.FC<PostCardProps> = ({
 }) => {
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(post.reactionsCount || 0);
-  const [bookmarked, setBookmarked] = useState(initialBookmarked);
-  useEffect(() => {
-    setBookmarked(initialBookmarked);
-  }, [initialBookmarked, post.id]);
+  const [bookmarkedOverride, setBookmarkedOverride] = useState<{ postId: string; value: boolean } | null>(null);
+  const bookmarked =
+    bookmarkedOverride && bookmarkedOverride.postId === post.id
+      ? bookmarkedOverride.value
+      : initialBookmarked;
+  const setBookmarked = (value: boolean) => setBookmarkedOverride({ postId: post.id, value });
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<PostComment[]>([]);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);

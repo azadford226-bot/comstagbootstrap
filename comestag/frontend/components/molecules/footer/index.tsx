@@ -1,97 +1,106 @@
 import React from "react";
+import Link from "next/link";
 import Logo from "@/components/molecules/logo";
 
 function Footer() {
   return (
-    <>
-      <footer className="bg-primary-darker text-white py-8 md:py-12 px-4 sm:px-6 md:px-10 lg:px-20">
-        <div className="max-w-[1440px] mx-auto">
-          <div className="flex flex-col md:flex-row gap-8 mb-8 md:mb-[42px] text-center md:text-left">
-            {/* Logo */}
-            <div className="md:flex-[1.5] flex justify-center md:justify-start">
-              <Logo variant="light" />
-            </div>
-
-            {/* Footer Links */}
-            <div className="flex-1">
-              <h4 className="text-pale-blue text-lg md:text-[20px] font-semibold leading-5 mb-4 md:mb-[26px]">
-                Company
-              </h4>
-              <div className="flex flex-col gap-4 md:gap-6 text-pale-blue text-sm md:text-[16px] font-normal leading-4">
-                <a href="/about" className="underline">
-                  About us
-                </a>
-                <a href="/services" className="underline">
-                  Our Services
-                </a>
-                <a href="/privacy" className="underline">
-                  Privacy Policy
-                </a>
-                <a href="/terms" className="underline">
-                  Terms & Conditions
-                </a>
-              </div>
-            </div>
-
-            <div className="flex-1">
-              <h4 className="text-pale-blue text-lg md:text-[20px] font-semibold leading-5 mb-4 md:mb-[26px]">
-                Help
-              </h4>
-              <div className="flex flex-col gap-4 md:gap-6 text-pale-blue text-sm md:text-[16px] font-normal leading-4">
-                <a href="/help" className="underline">
-                  Help me
-                </a>
-                <a href="/feedback" className="underline">
-                  Feedback
-                </a>
-                <a href="/report-issue" className="underline">
-                  Report an Issue / Bug
-                </a>
-                {/* <a href="/under-construction" className="underline">
-                  Lorem Ipsum
-                </a> */}
-              </div>
-            </div>
-
-            {/* <div className="flex-1">
-              <h4 className="text-pale-blue text-lg md:text-[20px] font-semibold leading-5 mb-4 md:mb-[26px]">
-                Heading
-              </h4>
-              <div className="flex flex-col gap-4 md:gap-6 text-pale-blue text-sm md:text-[16px] font-normal leading-4">
-                <a href="/under-construction" className="underline">
-                  Lorem Ipsum
-                </a>
-                <a href="/under-construction" className="underline">
-                  Lorem Ipsum
-                </a>
-                <a href="/under-construction" className="underline">
-                  Lorem Ipsum
-                </a>
-                <a href="/under-construction" className="underline">
-                  Lorem Ipsum
-                </a>
-                <a href="/under-construction" className="underline">
-                  Lorem Ipsum
-                </a>
-              </div>
-            </div> */}
+    <footer className="bg-primary-darker text-white py-10 md:py-14 px-4 sm:px-6 md:px-10 lg:px-20">
+      <div className="max-w-[1440px] mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10 text-center sm:text-left">
+          {/* Logo & Summary */}
+          <div className="flex flex-col items-center sm:items-start gap-4">
+            <Logo variant="light" />
+            <p className="text-pale-blue/80 text-sm leading-relaxed max-w-xs">
+              B2B network for verified organizations to source vendors, run RFQs, and collaborate worldwide.
+            </p>
           </div>
 
-          {/* Bottom Footer */}
-          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 md:pt-8 border-t border-[rgba(255,255,255,0.1)]">
-            <p className="text-off-white text-xs md:text-[14px] font-normal leading-3.5">
-              © {new Date().getFullYear()} ComStag. All rights reserved.
-            </p>
-            <div className="flex items-center gap-4 md:gap-6">
-              {/* Social icons - placeholder */}
-              <div className="w-[37px] h-8 bg-white/10 rounded"></div>
-              <div className="w-8 h-8 bg-white/10 rounded"></div>
-              <div className="w-[37px] h-[26px] bg-white/10 rounded"></div>
+          {/* Company Links */}
+          <div>
+            <h4 className="text-pale-blue text-lg font-semibold mb-4">
+              Company
+            </h4>
+            <div className="flex flex-col gap-3 text-pale-blue text-sm">
+              <Link href="/about" className="hover:text-white hover:underline transition-colors">
+                About Us
+              </Link>
+              <Link href="/services" className="hover:text-white hover:underline transition-colors">
+                Our Services
+              </Link>
+              <Link href="/#pricing" className="hover:text-white hover:underline transition-colors">
+                Pricing (3 Months Free)
+              </Link>
+              <Link href="/contact" className="hover:text-white hover:underline transition-colors">
+                Contact Us
+              </Link>
+            </div>
+          </div>
+
+          {/* Platform Links */}
+          <div>
+            <h4 className="text-pale-blue text-lg font-semibold mb-4">
+              Platform
+            </h4>
+            <div className="flex flex-col gap-3 text-pale-blue text-sm">
+              <Link href="/signup-select" className="hover:text-white hover:underline transition-colors">
+                Create Account
+              </Link>
+              <Link href="/login" className="hover:text-white hover:underline transition-colors">
+                Sign In
+              </Link>
+              <Link href="/events" className="hover:text-white hover:underline transition-colors">
+                Events
+              </Link>
+              <Link href="/rfq" className="hover:text-white hover:underline transition-colors">
+                RFQ Marketplace
+              </Link>
+            </div>
+          </div>
+
+          {/* Support & Legal Links */}
+          <div>
+            <h4 className="text-pale-blue text-lg font-semibold mb-4">
+              Support & Legal
+            </h4>
+            <div className="flex flex-col gap-3 text-pale-blue text-sm">
+              <Link href="/help" className="hover:text-white hover:underline transition-colors">
+                Help Center
+              </Link>
+              <Link href="/feedback" className="hover:text-white hover:underline transition-colors">
+                Feedback
+              </Link>
+              <Link href="/report-issue" className="hover:text-white hover:underline transition-colors">
+                Report an Issue
+              </Link>
+              <Link href="/privacy" className="hover:text-white hover:underline transition-colors">
+                Privacy Policy
+              </Link>
+              <Link href="/terms" className="hover:text-white hover:underline transition-colors">
+                Terms & Conditions
+              </Link>
             </div>
           </div>
         </div>
-      </footer>
-    </>
+
+        {/* Bottom Footer */}
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 border-t border-white/10">
+          <p className="text-off-white text-xs md:text-sm">
+            © {new Date().getFullYear()} ComStag. All rights reserved.
+          </p>
+          <div className="flex items-center gap-6 text-xs text-pale-blue/80">
+            <Link href="/privacy" className="hover:text-white transition-colors">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-white transition-colors">
+              Terms
+            </Link>
+            <Link href="/contact" className="hover:text-white transition-colors">
+              Support
+            </Link>
+          </div>
+        </div>
+      </div>
+    </footer>
   );
 }
 

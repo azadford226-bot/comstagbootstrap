@@ -48,7 +48,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         boolean allowed = true;
         String limitType = "";
 
-        // Apply rate limiting based on endpoint
+        // Apply rate limiting based on endpoint (Stripe webhooks are HMAC-verified and may burst)
+        if (requestUri.equals("/v1/billing/webhook")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         if (requestUri.contains("/v1/auth/login")) {
             allowed = rateLimitService.allowLogin(ipAddress);
             limitType = "login";

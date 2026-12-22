@@ -94,6 +94,24 @@ export default function Navbar() {
                   Home
                 </Link>
                 <Link
+                  href="/services"
+                  className="text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
+                >
+                  Services
+                </Link>
+                <Link
+                  href="/#pricing"
+                  className="text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
+                >
+                  Pricing
+                </Link>
+                <Link
+                  href="/about"
+                  className="text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
+                >
+                  About
+                </Link>
+                <Link
                   href="/contact"
                   className="text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
                 >
@@ -102,6 +120,14 @@ export default function Navbar() {
               </>
             ) : (
               <>
+                {userType === "ADMIN" && (
+                  <Link
+                    href="/admin/dashboard"
+                    className="text-primary font-semibold text-[16px] leading-[18px] hover:text-primary-dark transition-colors"
+                  >
+                    Admin Panel
+                  </Link>
+                )}
                 {mainNavItems.map((item) => (
                   <Link
                     key={item.href}
@@ -153,6 +179,15 @@ export default function Navbar() {
 
                 {isDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-48 bg-white border border-light-gray rounded-lg shadow-lg py-2 z-[100]">
+                    {userType === "ADMIN" && (
+                      <Link
+                        href="/admin/dashboard"
+                        className="block px-4 py-2 text-primary font-medium hover:bg-off-white transition-colors"
+                        onClick={() => setIsDropdownOpen(false)}
+                      >
+                        Admin Panel
+                      </Link>
+                    )}
                     <Link
                       href="/dashboard"
                       className="block px-4 py-2 text-text-dark hover:bg-off-white transition-colors"
@@ -266,6 +301,27 @@ export default function Navbar() {
                   Home
                 </Link>
                 <Link
+                  href="/services"
+                  className="py-2 text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  Services
+                </Link>
+                <Link
+                  href="/#pricing"
+                  className="py-2 text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  Pricing
+                </Link>
+                <Link
+                  href="/about"
+                  className="py-2 text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  About
+                </Link>
+                <Link
                   href="/contact"
                   className="py-2 text-black text-[16px] font-medium leading-[18px] hover:text-primary-dark transition-colors"
                   onClick={() => setIsMobileMenuOpen(false)}
@@ -275,6 +331,15 @@ export default function Navbar() {
               </>
             ) : (
               <>
+                {userType === "ADMIN" && (
+                  <Link
+                    href="/admin/dashboard"
+                    className="py-2 text-primary font-semibold text-[16px] leading-[18px] hover:text-primary-dark transition-colors"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Admin Panel
+                  </Link>
+                )}
                 {mainNavItems.map((item) => (
                   <Link
                     key={item.href}

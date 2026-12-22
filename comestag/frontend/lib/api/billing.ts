@@ -6,6 +6,10 @@ export interface SubscriptionStatus {
   currentPeriodEndsAt?: string;
   cancelAtPeriodEnd?: boolean;
   configured: boolean;
+  trialDays?: number;
+  monthlyPriceUsd?: number;
+  eligibleForTrial?: boolean;
+  hasStripeCustomer?: boolean;
 }
 
 export function getSubscription() {
@@ -13,7 +17,11 @@ export function getSubscription() {
 }
 
 export function createCheckout() {
-  return authenticatedPost<{ checkoutUrl: string }>("/v1/billing/checkout");
+  return authenticatedPost<{ checkoutUrl: string; sessionId?: string; trialDays?: number }>("/v1/billing/checkout");
+}
+
+export function syncCheckoutSession(sessionId: string) {
+  return authenticatedPost<SubscriptionStatus>("/v1/billing/checkout/sync", { sessionId });
 }
 
 export function createCustomerPortal() {

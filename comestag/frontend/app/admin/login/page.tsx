@@ -34,6 +34,19 @@ const QUICK_LOGINS = isDevMode()
     }
   : null;
 
+function isAdminToken(accessToken: string): boolean {
+  try {
+    const parts = accessToken.split(".");
+    if (parts.length < 2) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    const role = String(payload.role || payload.userType || payload.type || "").toUpperCase();
+    const authorities = Array.isArray(payload.authorities) ? payload.authorities.map(String) : [];
+    return role === "ADMIN" || role === "ROLE_ADMIN" || authorities.includes("ROLE_ADMIN") || authorities.includes("ADMIN");
+  } catch {
+    return false;
+  }
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({
@@ -103,6 +116,11 @@ export default function AdminLoginPage() {
       if (result.success && result.data) {
         // Check if this is an ADMIN login with tokens
         if (result.data.accessToken && result.data.refreshToken) {
+          if (!isAdminToken(result.data.accessToken)) {
+            setError("This account does not have administrator privileges. Please use the standard login page.");
+            setIsLoading(false);
+            return;
+          }
           // ADMIN login - tokens received directly, no verification needed
           setAccessToken(result.data.accessToken);
           setRefreshToken(result.data.refreshToken);
@@ -112,7 +130,7 @@ export default function AdminLoginPage() {
           
           // Fetch profile to get display name
           try {
-            const profileResponse = await fetch("/api/proxy/v1/profile", {
+            const profileResponse = await fetch(apiUrl("v1/profile"), {
               headers: {
                 Authorization: `Bearer ${result.data.accessToken}`,
               },
@@ -166,11 +184,16 @@ export default function AdminLoginPage() {
     });
 
     if (result.success && result.data) {
+      if (!isAdminToken(result.data.accessToken)) {
+        setError("This account does not have administrator privileges. Please use the standard login page.");
+        setIsLoading(false);
+        return;
+      }
       setAccessToken(result.data.accessToken);
       setRefreshToken(result.data.refreshToken);
       setUserEmail(formData.email);
       setUserName("Admin"); // Default name, will be updated from profile if available
-      setUserType("ADMIN"); // Admin login always sets ADMIN type
+      setUserType("ADMIN"); // Verified ADMIN role from token
       
       // Fetch profile to get actual display name
       try {
