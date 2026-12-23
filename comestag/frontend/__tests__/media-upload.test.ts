@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authenticatedFetch } from "@/lib/api/api-client";
+import { authenticatedFetch, authenticatedGet, unwrapEnvelope } from "@/lib/api/api-client";
 import { getMediaUrl, uploadPostMedia, uploadProfileMedia } from "@/lib/api/media";
 import { setAccessToken } from "@/lib/secure-storage";
 
@@ -50,6 +50,20 @@ describe("media requests", () => {
     await authenticatedFetch("/v1/media/post", { method: "POST", body: new FormData() });
 
     expect(fetchMock.mock.calls[0][0]).toBe("/api/proxy/v1/media/post");
+  });
+
+  it("unwraps { success, data } responses so callers get the payload", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { content: [{ id: "op-1" }], totalElements: 1 } }),
+    }));
+
+    const res = await authenticatedGet<{ content: { id: string }[] }>("/v1/opportunities");
+
+    expect(res.data?.content).toEqual([{ id: "op-1" }]);
+    expect(unwrapEnvelope({ success: true, data: 1, extra: 2 })).toEqual({ success: true, data: 1, extra: 2 });
   });
 
   it("rejects more files than the media endpoint supports", async () => {
