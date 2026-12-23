@@ -10,13 +10,18 @@ const DISMISS_KEY = "comestag_trial_banner_dismissed";
 
 export default function BillingTrialBanner() {
   const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return typeof window !== "undefined" && sessionStorage.getItem(DISMISS_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        if (sessionStorage.getItem(DISMISS_KEY) === "1") setDismissed(true);
+      } catch {
+        /* ignore */
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (isDevMode()) return;

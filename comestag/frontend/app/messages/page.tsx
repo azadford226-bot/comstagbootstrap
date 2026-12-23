@@ -219,7 +219,8 @@ function MessagesPage() {
     const handle = setTimeout(() => {
       setSearchingCompanies(true);
       searchCompanies(companyQuery.trim(), 0)
-        .then((rows) => setCompanyResults(rows.filter((r) => r.id !== myAccountId)))
+        .then((rows) => setCompanyResults((Array.isArray(rows) ? rows : []).filter((r) => r.id !== myAccountId)))
+        .catch(() => setCompanyResults([]))
         .finally(() => setSearchingCompanies(false));
     }, 300);
     return () => clearTimeout(handle);
@@ -421,7 +422,7 @@ function MessagesPage() {
         filtered
       );
 
-      if (result.success && result.data) {
+      if (result.success && Array.isArray(result.data)) {
         setConversations(result.data);
       }
     } catch (error) {
@@ -452,7 +453,7 @@ function MessagesPage() {
         mockMessages[conversationId] || []
       );
 
-      if (result.success && result.data) {
+      if (result.success && Array.isArray(result.data)) {
         setMessages(result.data);
         setPinnedMessageIds(
           new Set(result.data.filter((m) => m.pinned).map((m) => m.id))

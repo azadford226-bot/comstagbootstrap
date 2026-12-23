@@ -11,13 +11,18 @@ const DISMISS_KEY = "comestag_profile_completion_bar_dismissed";
 /** Thin progress indicator for org users until profile is sufficiently complete */
 export default function ProfileCompletionBar() {
   const [pct, setPct] = useState<number | null>(null);
-  const [hidden, setHidden] = useState(() => {
-    try {
-      return typeof window !== "undefined" && localStorage.getItem(DISMISS_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        if (localStorage.getItem(DISMISS_KEY) === "1") setHidden(true);
+      } catch {
+        /* ignore */
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (hidden) return;

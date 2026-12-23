@@ -96,8 +96,15 @@ export default function RFQPage() {
   const [rfqSubscriptions, setRfqSubscriptions] = useState<RfqSubscription[]>([])
   const [subKeyword, setSubKeyword] = useState('')
   const [subCategory, setSubCategory] = useState('')
-  const [filterPresets, setFilterPresets] = useState<RfqFilterPreset[]>(() => loadPresets())
+  const [filterPresets, setFilterPresets] = useState<RfqFilterPreset[]>([])
   const [presetName, setPresetName] = useState('')
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setFilterPresets(loadPresets())
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [])
 
   const [formData, setFormData] = useState({
     title: '',

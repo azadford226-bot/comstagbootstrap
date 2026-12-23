@@ -88,8 +88,14 @@ public class OrganizationAdapter implements OrganizationPort {
     @Transactional(readOnly = true)
     @Override
     public org.springframework.data.domain.Page<OrganizationDm> search(UUID excludeAccountId, String query, int page, int size) {
-        return repo.searchApproved(excludeAccountId, query == null ? "" : query.trim(),
-                        org.springframework.data.domain.PageRequest.of(page, size))
+        String trimmed = query == null ? "" : query.trim();
+        var pageable = org.springframework.data.domain.PageRequest.of(page, size);
+        if (trimmed.isEmpty()) {
+            return repo.findApprovedExcluding(excludeAccountId, pageable)
+                    .map(OrganizationEntity::toDm);
+        }
+        String pattern = "%" + trimmed.toLowerCase(java.util.Locale.ROOT) + "%";
+        return repo.searchApprovedByName(excludeAccountId, pattern, pageable)
                 .map(OrganizationEntity::toDm);
     }
     
