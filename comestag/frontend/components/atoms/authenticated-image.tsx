@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { getAccessToken } from "@/lib/secure-storage";
+import { apiUrl } from "@/lib/api/api-client";
 
 interface AuthenticatedImageProps {
   src: string;
@@ -12,10 +13,11 @@ interface AuthenticatedImageProps {
   priority?: boolean;
   width?: number;
   height?: number;
+  unoptimized?: boolean;
 }
 
 /**
- * Image component that fetches authenticated images and converts to data URLs
+ * Fetches protected media with authorization and displays it as an object URL.
  * This allows loading images that require Authorization headers
  */
 export function AuthenticatedImage({
@@ -27,64 +29,49 @@ export function AuthenticatedImage({
   width,
   height,
 }: AuthenticatedImageProps) {
-  const [dataUrl, setDataUrl] = useState<string>(() => {
-    // Initialize state with src if it's already a data URL or external URL
-    if (
-      src.startsWith("data:") ||
-      src.startsWith("http://") ||
-      src.startsWith("https://")
-    ) {
-      return src;
-    }
-    return "";
-  });
-  const [error, setError] = useState(false);
+  const directBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  const isMediaUrl = src.startsWith(apiUrl("/v1/media/")) ||
+    (!!directBase && src.startsWith(`${directBase}/v1/media/`));
+  const [result, setResult] = useState<{ src: string; url?: string; error?: boolean } | null>(null);
 
   useEffect(() => {
-    // Skip fetch if already set in initial state
-    if (
-      src.startsWith("data:") ||
-      src.startsWith("http://") ||
-      src.startsWith("https://")
-    ) {
-      return;
-    }
-
-    let isMounted = true;
+    if (!isMediaUrl) return;
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
 
     const fetchImage = async () => {
       try {
         const token = getAccessToken();
         const response = await fetch(src, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
+          signal: controller.signal,
         });
 
         if (!response.ok) {
-          if (isMounted) setError(true);
+          if (!controller.signal.aborted) setResult({ src, error: true });
           return;
         }
 
         const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        if (isMounted) setDataUrl(url);
-
-        return url;
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setResult({ src, url: objectUrl });
       } catch (err) {
-        console.error("Failed to load authenticated image:", err);
-        if (isMounted) setError(true);
+        if (!controller.signal.aborted) {
+          console.error("Failed to load authenticated image:", err);
+          setResult({ src, error: true });
+        }
       }
     };
 
-    fetchImage().then((url) => {
-      // Cleanup function
-      return () => {
-        isMounted = false;
-        if (url) URL.revokeObjectURL(url);
-      };
-    });
-  }, [src]);
+    void fetchImage();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, isMediaUrl]);
 
-  if (error) {
+  if (isMediaUrl && result?.src === src && result.error) {
     return (
       <div
         className={`bg-gray-200 flex items-center justify-center ${
@@ -103,6 +90,7 @@ export function AuthenticatedImage({
     );
   }
 
+  const dataUrl = isMediaUrl ? (result?.src === src ? result.url : undefined) : src;
   if (!dataUrl) {
     return (
       <div

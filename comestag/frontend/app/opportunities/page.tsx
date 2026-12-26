@@ -136,7 +136,10 @@ export default function OpportunitiesPage() {
   }, [activeTab]);
 
   useEffect(() => {
-    fetchData();
+    const timer = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchData]);
 
   const filtered = opportunities.filter((op) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
 import { Upload, X } from "lucide-react";
 import { getMediaUrl } from "@/lib/api/media";
 
@@ -88,7 +88,7 @@ export default function MediaUpload({
           {mediaIds.map((mediaId) => (
             <div key={mediaId} className="relative group">
               <div className="relative aspect-video bg-gray-200 rounded-lg overflow-hidden">
-                <Image
+                <AuthenticatedImage
                   src={getMediaUrl(mediaId)}
                   alt="Uploaded media"
                   fill

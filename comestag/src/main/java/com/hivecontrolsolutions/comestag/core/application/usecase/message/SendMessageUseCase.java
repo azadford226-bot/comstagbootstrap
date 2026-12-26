@@ -30,7 +30,10 @@ public class SendMessageUseCase implements Usecase<SendMessageInput, MessageDm> 
         // Get or create conversation
         if (input.conversationId() != null) {
             conversation = conversationPort.findById(input.conversationId())
-                    .orElseThrow(() -> new RuntimeException("Conversation not found"));
+                    .orElseThrow(() -> new IllegalArgumentException("Conversation not found"));
+            if (!conversation.getParticipant1Id().equals(input.senderId()) && !conversation.getParticipant2Id().equals(input.senderId())) {
+                throw new IllegalArgumentException("Sender is not a participant in this conversation");
+            }
         } else {
             // Find existing conversation or create new one
             conversation = conversationPort.findByParticipants(input.senderId(), input.recipientId())

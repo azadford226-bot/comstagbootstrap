@@ -73,6 +73,12 @@ public class EmailNotification {
     // ========== Business event email notifications ==========
 
     @Async
+    public void sendOrganizationApprovedEmail(String orgName, String to) {
+        String body = NotificationTemplate.buildOrganizationApprovedEmailBody(orgName, frontendUrl + "/login");
+        emailSenderPort.send(new EmailNotificationData(to, "Your ComStag account is approved", body, true, null));
+    }
+
+    @Async
     public void sendRfqNewEmail(String recipientName, String to, String actorName, String rfqTitle) {
         String link = frontendUrl + "/rfq";
         String body = NotificationTemplate.buildRfqNewEmailBody(recipientName, actorName, rfqTitle, link);

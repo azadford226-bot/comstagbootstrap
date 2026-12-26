@@ -468,6 +468,17 @@ public class NotificationTemplate {
         );
     }
 
+    public static String buildOrganizationApprovedEmailBody(String orgName, String loginLink) {
+        String body = """
+                <p style="margin:0 0 8px 0;">Hi %s,</p>
+                <p style="margin:0 0 8px 0;">
+                  Good news! Your organization has been reviewed and approved on ComStag.
+                </p>
+                <p style="margin:0;">Sign in to complete your profile, connect with companies and start messaging.</p>
+                """.formatted(escapeHtml(orgName));
+        return wrapInBrandedEmail("Your Account Is Approved", body, "Sign In", loginLink);
+    }
+
     public static String buildRfqNewEmailBody(String recipientName, String actorName, String rfqTitle, String rfqLink) {
         String body = """
                 <p style="margin:0 0 8px 0;">Hi %s,</p>

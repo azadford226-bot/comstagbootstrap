@@ -26,7 +26,12 @@ import {
 import { getProfile, isOrganizationProfile } from "@/lib/api/profile";
 import { getRfq } from "@/lib/api/rfq";
 import { getOpportunity } from "@/lib/api/opportunities";
-import { sendPresenceHeartbeat, sendTypingIndicator } from "@/lib/api/presence";
+import {
+  sendPresenceHeartbeat,
+  sendTypingIndicator,
+  getPresenceStatus,
+  type PresenceInfo,
+} from "@/lib/api/presence";
 import { mockApiResponse, mockConversations, mockMessages } from "@/lib/dev-mock-api";
 
 async function getRfqOwnerForThread(rfqId: string): Promise<string | null> {
@@ -83,10 +88,16 @@ function MessagesPage() {
   const [myAccountId, setMyAccountId] = useState<string | null>(null);
   const [myOrgDisplayName, setMyOrgDisplayName] = useState<string | null>(null);
   const [meetingSchedulerUrl, setMeetingSchedulerUrl] = useState("");
+  const [otherUserTyping, setOtherUserTyping] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<"connected" | "reconnecting" | "disconnected">("disconnected");
+  const [presenceMap, setPresenceMap] = useState<Record<string, PresenceInfo>>({});
+  const typingResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const directRecipientHandledRef = useRef(false);
   const messageStreamAbortController = useRef<AbortController | null>(null);
+  const selectedConversationRef = useRef<Conversation | null>(null);
+  selectedConversationRef.current = selectedConversation;
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -208,7 +219,8 @@ function MessagesPage() {
     const handle = setTimeout(() => {
       setSearchingCompanies(true);
       searchCompanies(companyQuery.trim(), 0)
-        .then((rows) => setCompanyResults(rows.filter((r) => r.id !== myAccountId)))
+        .then((rows) => setCompanyResults((Array.isArray(rows) ? rows : []).filter((r) => r.id !== myAccountId)))
+        .catch(() => setCompanyResults([]))
         .finally(() => setSearchingCompanies(false));
     }, 300);
     return () => clearTimeout(handle);
@@ -234,9 +246,14 @@ function MessagesPage() {
 
   // Load messages when conversation is selected
   useEffect(() => {
+    setOtherUserTyping(false);
     if (selectedConversation) {
       if (selectedConversation.id) {
         loadMessages(selectedConversation.id);
+        const openedId = selectedConversation.id;
+        setConversations((prev) =>
+          prev.map((conv) => (conv.id === openedId && conv.unreadCount ? { ...conv, unreadCount: 0 } : conv))
+        );
         // Mark conversation as read when selected (skip in dev mode or if backend unavailable)
         if (!isDevMode()) {
           markConversationAsRead(selectedConversation.id).catch((error) => {
@@ -249,12 +266,29 @@ function MessagesPage() {
         setMessages([]);
       }
     }
-  }, [selectedConversation]);
+  }, [selectedConversation?.id]);
+
+  // Fetch online presence for conversation participants
+  useEffect(() => {
+    if (isDevMode() || conversations.length === 0) return;
+    const ids = Array.from(new Set(conversations.map((c) => c.otherUserId).filter(Boolean)));
+    if (!ids.length) return;
+
+    const fetchPresence = () => {
+      getPresenceStatus(ids).then((status) => {
+        setPresenceMap((prev) => ({ ...prev, ...status }));
+      });
+    };
+
+    fetchPresence();
+    const interval = setInterval(fetchPresence, 30_000);
+    return () => clearInterval(interval);
+  }, [conversations]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, otherUserTyping]);
 
   // Connect to real-time message stream
   useEffect(() => {
@@ -269,11 +303,16 @@ function MessagesPage() {
       return () => clearInterval(interval);
     }
 
+    if (!user) return;
+
     // Connect to real-time SSE stream
-    const abortController = connectMessageStreamAuthenticated(
-      (message, conversationId) => {
+    const abortController = connectMessageStreamAuthenticated({
+      onMessage: (message, conversationId) => {
+        const currentSelected = selectedConversationRef.current;
+        const isCurrent = currentSelected?.id === conversationId;
+
         // If this message is for the currently selected conversation, add it
-        if (selectedConversation && conversationId === selectedConversation.id) {
+        if (isCurrent) {
           setMessages((prev) => {
             // Check if message already exists (avoid duplicates)
             if (prev.some((m) => m.id === message.id)) {
@@ -281,37 +320,81 @@ function MessagesPage() {
             }
             return [...prev, message];
           });
+
+          // If incoming message from other party while thread is open, mark as read
+          if (myAccountId && message.senderId !== myAccountId) {
+            markConversationAsRead(conversationId).catch(() => {});
+          }
         }
 
         // Update conversation list to show new message
-        setConversations((prev) =>
-          prev.map((conv) =>
+        const isOwnMessage = !!myAccountId && message.senderId === myAccountId;
+        setConversations((prev) => {
+          const exists = prev.some((conv) => conv.id === conversationId);
+          if (!exists) {
+            loadConversations();
+            return prev;
+          }
+          return prev.map((conv) =>
             conv.id === conversationId
               ? {
                   ...conv,
                   lastMessage: message.content,
                   lastMessageTime: message.timestamp,
                   lastMessageSenderId: message.senderId,
-                  unreadCount:
-                    selectedConversation?.id === conversationId
-                      ? 0
-                      : conv.unreadCount + 1,
+                  unreadCount: isCurrent || isOwnMessage ? 0 : conv.unreadCount + 1,
                 }
               : conv
-          )
-        );
+          );
+        });
       },
-      (error) => {
-        logger.error("Message stream error", error);
-        // Fallback to polling on error
-        if (selectedConversation) {
-          const interval = setInterval(() => {
-            loadMessages(selectedConversation.id, false);
-          }, 5000);
-          return () => clearInterval(interval);
+      onTyping: (conversationId, userId, isTyping) => {
+        const currentSelected = selectedConversationRef.current;
+        if (currentSelected?.id === conversationId && userId !== myAccountId) {
+          setOtherUserTyping(isTyping);
+          if (typingResetTimerRef.current) clearTimeout(typingResetTimerRef.current);
+          if (isTyping) {
+            typingResetTimerRef.current = setTimeout(() => {
+              setOtherUserTyping(false);
+            }, 3500);
+          }
         }
-      }
-    );
+      },
+      onRead: (conversationId) => {
+        const currentSelected = selectedConversationRef.current;
+        if (currentSelected?.id === conversationId) {
+          setMessages((prev) =>
+            prev.map((msg) => (!msg.read ? { ...msg, read: true } : msg))
+          );
+        }
+      },
+      onPin: (conversationId, messageId, pinned) => {
+        const currentSelected = selectedConversationRef.current;
+        if (currentSelected?.id === conversationId) {
+          setPinnedMessageIds((prev) => {
+            const next = new Set(prev);
+            if (pinned) next.add(messageId);
+            else next.delete(messageId);
+            return next;
+          });
+          setMessages((prev) =>
+            prev.map((m) => (m.id === messageId ? { ...m, pinned } : m))
+          );
+        }
+      },
+      onStatusChange: (status) => {
+        setStreamStatus(status);
+      },
+      onReconnected: () => {
+        // Catch up on anything sent while the stream was down.
+        loadConversations();
+        const current = selectedConversationRef.current;
+        if (current?.id) loadMessages(current.id, false);
+      },
+      onError: (error) => {
+        logger.error("Message stream error", error);
+      },
+    });
 
     messageStreamAbortController.current = abortController;
 
@@ -320,7 +403,7 @@ function MessagesPage() {
         abortController.abort();
       }
     };
-  }, [selectedConversation, user]);
+  }, [user, myAccountId]);
 
   const loadConversations = async () => {
     try {
@@ -339,7 +422,7 @@ function MessagesPage() {
         filtered
       );
 
-      if (result.success && result.data) {
+      if (result.success && Array.isArray(result.data)) {
         setConversations(result.data);
       }
     } catch (error) {
@@ -370,7 +453,7 @@ function MessagesPage() {
         mockMessages[conversationId] || []
       );
 
-      if (result.success && result.data) {
+      if (result.success && Array.isArray(result.data)) {
         setMessages(result.data);
         setPinnedMessageIds(
           new Set(result.data.filter((m) => m.pinned).map((m) => m.id))
@@ -426,9 +509,12 @@ function MessagesPage() {
       );
 
       if (result.success && result.data) {
-        // Replace temp message with real one
+        // Replace temp message with real one; the live stream may already have added it.
+        const sent = result.data;
         setMessages((prev) =>
-          prev.map((msg) => (msg.id === tempMessage.id ? result.data! : msg))
+          prev.some((msg) => msg.id === sent.id)
+            ? prev.filter((msg) => msg.id !== tempMessage.id)
+            : prev.map((msg) => (msg.id === tempMessage.id ? sent : msg))
         );
 
         // Update conversation list
@@ -527,7 +613,12 @@ function MessagesPage() {
               Organization threads — company-to-company, tied to RFQs and deals when applicable
             </p>
           </div>
-          <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+          <button
+            type="button"
+            onClick={() => setShowNewMessage(true)}
+            aria-label="New message"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+          >
             <Plus className="w-5 h-5 text-gray-600" />
           </button>
         </div>
@@ -615,8 +706,10 @@ function MessagesPage() {
                       <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-white text-xs font-bold">
                         {conversation.unreadCount > 9 ? "9+" : conversation.unreadCount}
                       </div>
+                    ) : presenceMap[conversation.otherUserId]?.online ? (
+                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white" title="Online" />
                     ) : (
-                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 rounded-full border-2 border-white" />
+                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-gray-300 rounded-full border-2 border-white" title="Offline" />
                     )}
                   </div>
                   <div className="flex-1 text-left overflow-hidden min-w-0">
@@ -676,7 +769,18 @@ function MessagesPage() {
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-gray-500">
-                    <span className="w-1.5 h-1.5 bg-blue-400 rounded-full flex-shrink-0" aria-hidden />
+                    {presenceMap[selectedConversation.otherUserId]?.online ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-emerald-600">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Online
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-gray-400">
+                        <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
+                        Offline
+                      </span>
+                    )}
+                    <span className="text-gray-300">·</span>
                     {myOrgDisplayName && (
                       <>
                         <span className="truncate max-w-[min(140px,40vw)] font-medium text-gray-600">{myOrgDisplayName}</span>
@@ -691,6 +795,18 @@ function MessagesPage() {
                       {!selectedConversation.contextType &&
                         (selectedConversation.otherUserType === "ORGANIZATION" ? "Org thread" : "Direct")}
                     </span>
+                    {streamStatus === "connected" && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        Live
+                      </span>
+                    )}
+                    {streamStatus === "reconnecting" && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+                        Reconnecting…
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -880,6 +996,18 @@ function MessagesPage() {
                     </div>
                   );
                 })
+              )}
+              {otherUserTyping && (
+                <div className="flex justify-start">
+                  <div className="bg-white text-gray-600 border border-gray-200 px-4 py-2 rounded-2xl flex items-center gap-2 shadow-xs text-xs">
+                    <span className="font-medium text-gray-600">{selectedConversation.otherUserName} is typing</span>
+                    <span className="inline-flex gap-1 items-center">
+                      <span className="w-1.5 h-1.5 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                      <span className="w-1.5 h-1.5 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                      <span className="w-1.5 h-1.5 bg-primary/70 rounded-full animate-bounce" />
+                    </span>
+                  </div>
+                </div>
               )}
               <div ref={messagesEndRef} />
             </div>

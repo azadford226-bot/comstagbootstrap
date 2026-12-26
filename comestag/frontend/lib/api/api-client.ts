@@ -100,7 +100,10 @@ export async function authenticatedFetch(
     isFormData,
   });
 
-  const base = getApiBaseUrl();
+  const directMediaBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  const base = isFormData && endpoint.startsWith("/v1/media/") && directMediaBase
+    ? directMediaBase
+    : getApiBaseUrl();
   let response: Response;
   try {
     response = await fetch(`${base}${endpoint}`, {
@@ -182,6 +185,21 @@ export async function authenticatedFetch(
 /**
  * Helper function for GET requests
  */
+/**
+ * Some endpoints wrap results as { success: true, data }; callers expect the payload
+ * itself, as with every other endpoint.
+ */
+export function unwrapEnvelope(body: unknown): unknown {
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    const keys = Object.keys(body);
+    const b = body as Record<string, unknown>;
+    if (b.success === true && "data" in b && keys.every((k) => k === "success" || k === "data" || k === "message")) {
+      return b.data;
+    }
+  }
+  return body;
+}
+
 export async function authenticatedGet<T = unknown>(
   endpoint: string
 ): Promise<{ success: boolean; data?: T; message?: string; status?: number }> {
@@ -198,7 +216,7 @@ export async function authenticatedGet<T = unknown>(
       };
     }
 
-    const data = await response.json();
+    const data = unwrapEnvelope(await response.json()) as T;
     return {
       success: true,
       data,
@@ -238,7 +256,7 @@ export async function authenticatedPost<T = unknown>(
       };
     }
 
-    const data = await response.json();
+    const data = unwrapEnvelope(await response.json()) as T;
     return {
       success: true,
       data,
@@ -278,7 +296,7 @@ export async function authenticatedPut<T = unknown>(
       };
     }
 
-    const data = await response.json();
+    const data = unwrapEnvelope(await response.json()) as T;
     return {
       success: true,
       data,

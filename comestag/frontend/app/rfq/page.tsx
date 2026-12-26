@@ -21,6 +21,7 @@ import { Upload, Paperclip, SlidersHorizontal } from 'lucide-react'
 import { uploadPostMedia } from '@/lib/api/media'
 import { getProfile, isOrganizationProfile, OrganizationProfile } from '@/lib/api/profile'
 import { RfqStatusBadge } from '@/components/rfq/rfq-status-badge'
+import { DEV_MOCK_PROFILE, isDevMode } from '@/lib/dev-auth'
 
 const CATEGORIES = [
   'Software Development',
@@ -99,7 +100,10 @@ export default function RFQPage() {
   const [presetName, setPresetName] = useState('')
 
   useEffect(() => {
-    setFilterPresets(loadPresets())
+    const timer = setTimeout(() => {
+      setFilterPresets(loadPresets())
+    }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   const [formData, setFormData] = useState({
@@ -121,6 +125,12 @@ export default function RFQPage() {
 
   const fetchRFQs = useCallback(async () => {
     setIsLoading(true)
+    if (isDevMode()) {
+      setRfqs([])
+      setIsLoading(false)
+      return
+    }
+
     try {
       const result = await listRfqs({
         filter: filter,
@@ -141,15 +151,24 @@ export default function RFQPage() {
   }, [filter, statusFilter])
 
   useEffect(() => {
-    fetchRFQs()
-    getProfile().then((res) => {
-      if (res.success && res.data && isOrganizationProfile(res.data)) {
-        setUserProfile(res.data);
+    const timer = setTimeout(() => {
+      void fetchRFQs()
+      if (isDevMode()) {
+        setUserProfile(DEV_MOCK_PROFILE)
+        setRfqSubscriptions([])
+        return
       }
-    }).catch(() => {});
-    listRfqSubscriptions().then((res) => {
-      if (res.success && Array.isArray(res.data)) setRfqSubscriptions(res.data)
-    }).catch(() => {})
+
+      getProfile().then((res) => {
+        if (res.success && res.data && isOrganizationProfile(res.data)) {
+          setUserProfile(res.data);
+        }
+      }).catch(() => {});
+      listRfqSubscriptions().then((res) => {
+        if (res.success && Array.isArray(res.data)) setRfqSubscriptions(res.data)
+      }).catch(() => {})
+    }, 0)
+    return () => clearTimeout(timer)
   }, [fetchRFQs])
 
   const handleCreate = async () => {
@@ -203,6 +222,7 @@ export default function RFQPage() {
     setIsCreating(false)
   }
 
+  const [nowMs] = useState(() => Date.now());
   const computeMatchScore = (rfq: Rfq): number => {
     if (rfq.isOwner) return 0;
     let score = 50;
@@ -220,7 +240,7 @@ export default function RFQPage() {
       score += Math.min(20, overlap * 7);
     }
     if (rfq.deadline) {
-      const daysLeft = Math.max(0, (new Date(rfq.deadline).getTime() - Date.now()) / 86400000);
+      const daysLeft = Math.max(0, (new Date(rfq.deadline).getTime() - nowMs) / 86400000);
       if (daysLeft > 0 && daysLeft < 14) score += 15;
       else if (daysLeft >= 14 && daysLeft < 60) score += 10;
     }
@@ -334,16 +354,16 @@ export default function RFQPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Filters */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
-          <div className="flex flex-col md:flex-row gap-4">
+          <div className="flex flex-col gap-4">
             {/* Tab Filters */}
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               {(['all', 'available', 'mine'] as const).map(f => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
                   className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                     filter === f
-                      ? 'bg-primary-600 text-white'
+                      ? 'bg-primary text-white hover:bg-primary-dark'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                   }`}
                 >
@@ -352,8 +372,9 @@ export default function RFQPage() {
               ))}
             </div>
 
+            <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center">
             {/* Search */}
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1 md:min-w-64">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
               <input
                 type="text"
@@ -398,6 +419,7 @@ export default function RFQPage() {
                 <span className="w-2 h-2 bg-primary rounded-full" />
               )}
             </button>
+            </div>
           </div>
 
           {/* Saved filter presets (aligned to list filters + schema fields) */}

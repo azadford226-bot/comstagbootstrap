@@ -106,7 +106,10 @@ export default function NotificationsPage() {
   }, []);
 
   useEffect(() => {
-    fetchPage(page);
+    const timer = setTimeout(() => {
+      void fetchPage(page);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [page, fetchPage]);
 
   useEffect(() => {

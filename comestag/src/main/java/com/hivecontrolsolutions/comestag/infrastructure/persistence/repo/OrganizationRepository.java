@@ -54,12 +54,21 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
     @Query("""
             SELECT o FROM OrganizationEntity o
             WHERE o.approved = true AND o.id <> :excludeId
-              AND (:q = '' OR LOWER(o.displayName) LIKE LOWER(CONCAT('%', :q, '%')))
             ORDER BY o.displayName ASC
             """)
-    org.springframework.data.domain.Page<OrganizationEntity> searchApproved(
+    org.springframework.data.domain.Page<OrganizationEntity> findApprovedExcluding(
             @Param("excludeId") UUID excludeId,
-            @Param("q") String q,
+            org.springframework.data.domain.Pageable pageable);
+
+    @Query("""
+            SELECT o FROM OrganizationEntity o
+            WHERE o.approved = true AND o.id <> :excludeId
+              AND LOWER(o.displayName) LIKE :pattern
+            ORDER BY o.displayName ASC
+            """)
+    org.springframework.data.domain.Page<OrganizationEntity> searchApprovedByName(
+            @Param("excludeId") UUID excludeId,
+            @Param("pattern") String pattern,
             org.springframework.data.domain.Pageable pageable);
 
 }

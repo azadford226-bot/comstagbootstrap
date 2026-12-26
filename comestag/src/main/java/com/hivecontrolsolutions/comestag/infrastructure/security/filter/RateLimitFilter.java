@@ -10,11 +10,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
  * Filter to apply rate limiting to specific endpoints.
@@ -25,8 +28,14 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class RateLimitFilter extends OncePerRequestFilter {
 
+    static final String CLIENT_IP_HEADER = "X-Comestag-Client-IP";
+    static final String PROXY_SECRET_HEADER = "X-Comestag-Proxy-Secret";
+
     private final RateLimitService rateLimitService;
     private final ObjectMapper objectMapper;
+
+    @Value("${app.proxy.shared-secret:}")
+    private String proxySharedSecret;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, 
@@ -39,7 +48,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         boolean allowed = true;
         String limitType = "";
 
-        // Apply rate limiting based on endpoint
+        // Apply rate limiting based on endpoint (Stripe webhooks are HMAC-verified and may burst)
+        if (requestUri.equals("/v1/billing/webhook")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         if (requestUri.contains("/v1/auth/login")) {
             allowed = rateLimitService.allowLogin(ipAddress);
             limitType = "login";
@@ -61,20 +74,30 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Extract client IP address from request, considering proxy headers
+     * Client IP for rate limiting. Requests relayed by our own frontend proxy carry the
+     * visitor IP plus a shared secret; otherwise use X-Real-IP, which Railway's edge
+     * overwrites with the connecting client's address, then the socket address.
      */
     private String getClientIpAddress(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
+        String relayedIp = request.getHeader(CLIENT_IP_HEADER);
+        if (relayedIp != null && !relayedIp.isBlank() && isTrustedProxy(request)) {
+            return relayedIp.trim();
         }
-        
+
         String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isEmpty()) {
-            return xRealIp;
+        if (xRealIp != null && !xRealIp.isBlank()) {
+            return xRealIp.trim();
         }
-        
+
         return request.getRemoteAddr();
+    }
+
+    private boolean isTrustedProxy(HttpServletRequest request) {
+        String presented = request.getHeader(PROXY_SECRET_HEADER);
+        return proxySharedSecret != null && !proxySharedSecret.isBlank() && presented != null
+                && MessageDigest.isEqual(
+                        proxySharedSecret.getBytes(StandardCharsets.UTF_8),
+                        presented.getBytes(StandardCharsets.UTF_8));
     }
 
     /**

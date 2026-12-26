@@ -7,6 +7,7 @@ import {
 import { logger } from "@/lib/logger";
 import { getAccessToken } from "../secure-storage";
 import { isDevMode } from "../dev-auth";
+import { refreshAccessToken } from "./auth";
 
 // Message types
 export interface Message {
@@ -391,21 +392,39 @@ export async function unpinMessage(messageId: string) {
   return authenticatedPut(MESSAGE_ENDPOINTS.UNPIN(messageId));
 }
 
+export interface MessageStreamCallbacks {
+  onMessage: (message: Message, conversationId: string) => void;
+  onTyping?: (conversationId: string, userId: string, isTyping: boolean) => void;
+  onRead?: (conversationId: string, readBy: string, readAt?: string) => void;
+  onPin?: (conversationId: string, messageId: string, pinned: boolean, pinnedBy?: string) => void;
+  onError?: (error: Error) => void;
+  onStatusChange?: (status: "connected" | "reconnecting" | "disconnected") => void;
+  /** Called after the stream recovers from a drop; events sent meanwhile were missed. */
+  onReconnected?: () => void;
+}
+
 /**
  * Connect to real-time message stream using authenticated fetch (for SSE with auth)
- * @param onMessage Callback when a new message is received
- * @param onError Callback when an error occurs
+ * @param callbacksOrOnMessage Callback or callbacks object
+ * @param legacyOnError Optional error callback for legacy signature
  * @returns AbortController (call .abort() to disconnect)
  */
 export function connectMessageStreamAuthenticated(
-  onMessage: (message: Message, conversationId: string) => void,
-  onError?: (error: Error) => void
+  callbacksOrOnMessage:
+    | MessageStreamCallbacks
+    | ((message: Message, conversationId: string) => void),
+  legacyOnError?: (error: Error) => void
 ): AbortController | null {
   // In dev mode, return null (no real-time connection)
   if (isDevMode()) {
     logger.info("🔧 [DEV MODE] Skipping real-time message stream connection");
     return null;
   }
+
+  const callbacks: MessageStreamCallbacks =
+    typeof callbacksOrOnMessage === "function"
+      ? { onMessage: callbacksOrOnMessage, onError: legacyOnError }
+      : callbacksOrOnMessage;
 
   try {
     const token = getAccessToken();
@@ -414,23 +433,60 @@ export function connectMessageStreamAuthenticated(
       return null;
     }
 
-    const url = `${getApiBaseUrl()}${MESSAGE_ENDPOINTS.STREAM}`;
+    const directApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+    const url = directApiBase
+      ? `${directApiBase.replace(/\/$/, "")}${MESSAGE_ENDPOINTS.STREAM}`
+      : `${getApiBaseUrl()}${MESSAGE_ENDPOINTS.STREAM}`;
     logger.info("Connecting to authenticated message stream", { url });
 
-    const abortController = new AbortController();
+    const masterAbortController = new AbortController();
+    let currentFetchAbort: AbortController | null = null;
+    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    let retryDelay = 1000;
+    let isAborted = false;
+    let hasConnected = false;
 
-    fetch(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "text/event-stream",
-      },
-      signal: abortController.signal,
-    })
-      .then(async (response) => {
+    masterAbortController.signal.addEventListener("abort", () => {
+      isAborted = true;
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (currentFetchAbort) currentFetchAbort.abort();
+      callbacks.onStatusChange?.("disconnected");
+    });
+
+    const connect = async () => {
+      if (isAborted) return;
+
+      // Signed out (or refresh failed): stop instead of retrying forever.
+      const currentToken = getAccessToken();
+      if (!currentToken) {
+        callbacks.onStatusChange?.("disconnected");
+        return;
+      }
+
+      currentFetchAbort = new AbortController();
+
+      try {
+        // Read the token per attempt so reconnects use refreshed credentials.
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${currentToken}`,
+            Accept: "text/event-stream",
+          },
+          signal: currentFetchAbort.signal,
+        });
+
+        if (response.status === 401) {
+          await refreshAccessToken();
+        }
         if (!response.ok) {
           throw new Error(`SSE connection failed: ${response.status}`);
         }
+
+        if (hasConnected) {
+          callbacks.onReconnected?.();
+        }
+        hasConnected = true;
 
         const reader = response.body?.getReader();
         const decoder = new TextDecoder();
@@ -439,31 +495,46 @@ export function connectMessageStreamAuthenticated(
           throw new Error("No response body reader available");
         }
 
+        retryDelay = 1000;
+        callbacks.onStatusChange?.("connected");
+
         let buffer = "";
         let eventType = "";
 
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) {
+            logger.info("Message stream ended by upstream");
+            break;
+          }
 
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
-          buffer = lines.pop() || ""; // Keep incomplete line in buffer
+          buffer = lines.pop() || "";
 
           for (const line of lines) {
             const trimmedLine = line.trim();
-            if (!trimmedLine) {
-              // Empty line indicates end of event, process if we have data
-              continue;
-            }
-            
-            if (trimmedLine.startsWith("event: ")) {
-              eventType = trimmedLine.slice(7).trim();
-            } else if (trimmedLine.startsWith("data: ")) {
+            if (!trimmedLine) continue;
+
+            // SSE fields are "name:value" with an optional single space; Spring omits it.
+            const field = /^(event|data):\s?(.*)$/.exec(trimmedLine);
+            if (field?.[1] === "event") {
+              eventType = field[2].trim();
+            } else if (field?.[1] === "data") {
+              const dataStr = field[2];
+
+              if (eventType === "connected") {
+                logger.info("Connected to message stream");
+                callbacks.onStatusChange?.("connected");
+                continue;
+              }
+              if (eventType === "heartbeat") {
+                continue;
+              }
+
               try {
-                const dataStr = trimmedLine.slice(6);
                 const data = JSON.parse(dataStr);
-                
+
                 if (eventType === "new_message" || eventType === "message_sent") {
                   const messageData = data.message || data;
                   if (messageData && messageData.id) {
@@ -479,12 +550,33 @@ export function connectMessageStreamAuthenticated(
                       readAt: messageData.readAt,
                       pinned: Boolean(messageData.pinned),
                     };
-                    onMessage(message, message.conversationId);
+                    callbacks.onMessage(message, message.conversationId);
                   }
-                } else if (eventType === "connected") {
-                  logger.info("Connected to message stream");
-                } else if (eventType === "heartbeat") {
-                  // Ignore heartbeat
+                } else if (eventType === "typing") {
+                  if (callbacks.onTyping && data.conversationId) {
+                    callbacks.onTyping(
+                      data.conversationId,
+                      data.userId,
+                      Boolean(data.typing)
+                    );
+                  }
+                } else if (eventType === "conversation_read") {
+                  if (callbacks.onRead && data.conversationId) {
+                    callbacks.onRead(
+                      data.conversationId,
+                      data.readBy,
+                      data.readAt
+                    );
+                  }
+                } else if (eventType === "message_pinned" || eventType === "message_unpinned") {
+                  if (callbacks.onPin && data.conversationId && data.messageId) {
+                    callbacks.onPin(
+                      data.conversationId,
+                      data.messageId,
+                      eventType === "message_pinned",
+                      data.pinnedBy
+                    );
+                  }
                 }
               } catch (e) {
                 logger.error("Error parsing SSE data", e, { line: trimmedLine });
@@ -492,22 +584,29 @@ export function connectMessageStreamAuthenticated(
             }
           }
         }
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") {
+      } catch (error) {
+        if (!isAborted && (error as Error).name !== "AbortError") {
           logger.error("Error in message stream", error);
-          if (onError) {
-            onError(error);
-          }
+          callbacks.onError?.(error as Error);
         }
-      });
+      }
 
-    return abortController;
+      if (!isAborted) {
+        callbacks.onStatusChange?.("reconnecting");
+        logger.info(`Reconnecting message stream in ${retryDelay}ms...`);
+        reconnectTimeout = setTimeout(() => {
+          retryDelay = Math.min(retryDelay * 1.5, 15000);
+          connect();
+        }, retryDelay);
+      }
+    };
+
+    connect();
+
+    return masterAbortController;
   } catch (error) {
     logger.error("Error connecting to message stream", error);
-    if (onError) {
-      onError(error as Error);
-    }
+    callbacks.onError?.(error as Error);
     return null;
   }
 }

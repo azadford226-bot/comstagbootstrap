@@ -13,4 +13,5 @@ public interface MessagePort {
     int markConversationAsRead(UUID conversationId, UUID userId);
     
     long countUnreadMessages(UUID conversationId, UUID userId);
+    java.util.Optional<MessageDm> findById(UUID messageId);
 }
