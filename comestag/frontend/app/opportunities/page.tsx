@@ -126,10 +126,10 @@ export default function OpportunitiesPage() {
         getBookmarks("OPPORTUNITY"),
       ]);
       if (res.success && res.data) {
-        setOpportunities(res.data.content);
+        setOpportunities(res.data.content ?? []);
       }
       if (bookmarksRes.success && bookmarksRes.data) {
-        setSavedIds(new Set(bookmarksRes.data.content.map((b) => b.targetId)));
+        setSavedIds(new Set((bookmarksRes.data.content ?? []).map((b) => b.targetId)));
       }
     } catch { /* ignore */ }
     setLoading(false);

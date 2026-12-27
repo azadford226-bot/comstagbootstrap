@@ -62,6 +62,8 @@ public class StartupValidator implements ApplicationListener<ApplicationReadyEve
             if (!validateEmailConfiguration()) {
                 hasErrors = true;
             }
+
+            warnIfStorageUnconfigured();
         } catch (Exception e) {
             log.error("Exception during validation: {}", e.getMessage(), e);
             throw new IllegalStateException("Production configuration validation failed with exception: " + e.getMessage(), e);
@@ -225,5 +227,28 @@ public class StartupValidator implements ApplicationListener<ApplicationReadyEve
             // Don't fail on email validation errors - email is not critical
             return true;
         }
+    }
+
+    /** Media uploads fail with "Couldn't upload media" when storage is unconfigured; say so at startup. */
+    private void warnIfStorageUnconfigured() {
+        String provider = environment.getProperty("storage.provider", "supabase");
+        if ("s3".equalsIgnoreCase(provider)) {
+            if (isBlank(environment.getProperty("storage.s3.access-key"))
+                    || isBlank(environment.getProperty("storage.s3.secret-key"))) {
+                log.warn("⚠️  Storage Configuration Warning: STORAGE_PROVIDER=s3 but S3_ACCESS_KEY/S3_SECRET_KEY are not set. Media uploads will fail.");
+            }
+            return;
+        }
+        String url = environment.getProperty("supabase.url");
+        String key = environment.getProperty("supabase.serviceKey");
+        if (isBlank(url) || url.contains("placeholder") || isBlank(key) || "placeholder".equals(key)) {
+            log.warn("⚠️  Storage Configuration Warning: SUPABASE_URL and SUPABASE_SERVICE_KEY are not set. Media uploads will fail.");
+        } else {
+            log.info("✅ Storage: Supabase {} (bucket: {})", url, environment.getProperty("supabase.storage.bucket"));
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
