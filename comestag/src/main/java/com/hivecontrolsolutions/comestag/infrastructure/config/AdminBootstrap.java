@@ -38,14 +38,25 @@ public class AdminBootstrap implements ApplicationRunner {
                           @Value("${app.admin.password:}") String password) {
         this.accountRepository = accountRepository;
         this.passwordEncoder = passwordEncoder;
-        this.email = email == null ? "" : email.trim().toLowerCase();
-        this.password = password == null ? "" : password;
+        this.email = unquote(email).toLowerCase();
+        this.password = unquote(password);
+    }
+
+    // Dashboard values are often pasted with surrounding quotes or whitespace, which would
+    // silently become part of the password.
+    static String unquote(String value) {
+        String v = value == null ? "" : value.trim();
+        if (v.length() >= 2 && (v.charAt(0) == '"' || v.charAt(0) == '\'') && v.charAt(v.length() - 1) == v.charAt(0)) {
+            v = v.substring(1, v.length() - 1).trim();
+        }
+        return v;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
         if (email.isEmpty() && password.isEmpty()) {
+            log.info("Admin bootstrap: ADMIN_EMAIL/ADMIN_PASSWORD not set; leaving admin accounts unchanged.");
             return;
         }
         if (email.isEmpty() || !email.contains("@")) {

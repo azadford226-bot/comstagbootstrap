@@ -61,6 +61,18 @@ class AdminBootstrapTest {
     }
 
     @Test
+    void ignoresQuotesAndWhitespacePastedAroundTheValues() {
+        when(repo.findByEmail("owner@comstag.com")).thenReturn(Optional.empty());
+
+        new AdminBootstrap(repo, encoder, "\"owner@comstag.com\"", " '" + PASSWORD + "'\n").run(null);
+
+        ArgumentCaptor<AccountEntity> saved = ArgumentCaptor.forClass(AccountEntity.class);
+        verify(repo).save(saved.capture());
+        assertThat(saved.getValue().toDm().getEmail()).isEqualTo("owner@comstag.com");
+        assertThat(encoder.matches(PASSWORD, saved.getValue().toDm().getPasswordHash())).isTrue();
+    }
+
+    @Test
     void rejectsShortOrPublishedPasswords() {
         new AdminBootstrap(repo, encoder, "admin@comstag.com", "short").run(null);
         new AdminBootstrap(repo, encoder, "admin@comstag.com", "Admin@123!").run(null);
