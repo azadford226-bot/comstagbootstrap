@@ -27,6 +27,8 @@ interface PostsFeedProps {
   relevanceByPostId?: Record<string, number>;
   /** Post IDs the user already bookmarked (e.g. from dashboard) — avoids empty bookmark state until toggle */
   bookmarkedPostIds?: Set<string>;
+  /** Open the create-post form immediately (CRUD mode only). */
+  autoOpenComposer?: boolean;
 }
 
 export const PostsFeed: React.FC<PostsFeedProps> = ({
@@ -38,6 +40,7 @@ export const PostsFeed: React.FC<PostsFeedProps> = ({
   onUpdate,
   relevanceByPostId,
   bookmarkedPostIds,
+  autoOpenComposer = false,
 }) => {
   const { toast } = useToast();
   const [isAdding, setIsAdding] = useState(false);
@@ -52,6 +55,12 @@ export const PostsFeed: React.FC<PostsFeedProps> = ({
   const [error, setError] = useState("");
 
   const displayPosts = maxPosts ? posts.slice(0, maxPosts) : posts;
+
+  useEffect(() => {
+    if (!enableCRUD || !autoOpenComposer) return;
+    const timer = setTimeout(() => setIsAdding(true), 0);
+    return () => clearTimeout(timer);
+  }, [enableCRUD, autoOpenComposer]);
 
   const handleAdd = () => {
     setFormData({ body: "", mediaIds: [] });

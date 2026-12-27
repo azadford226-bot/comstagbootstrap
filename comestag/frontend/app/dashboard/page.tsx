@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import Link from "next/link";
 import Image from "next/image";
-import { Building2, MapPin, Globe, Calendar, Briefcase, TrendingUp, Users, FileText, ArrowRight, Clock, DollarSign, Search, Megaphone, SlidersHorizontal, X, Sparkles } from "lucide-react";
+import { Building2, MapPin, Globe, Calendar, Briefcase, TrendingUp, Users, FileText, ArrowRight, Clock, DollarSign, Search, Megaphone, SlidersHorizontal, X, Sparkles, Plus } from "lucide-react";
 import { getProfile, OrganizationProfile, isOrganizationProfile } from "@/lib/api/profile";
 import { getPosts, Post } from "@/lib/api/posts";
 import { listRfqs, Rfq } from "@/lib/api/rfq";
@@ -549,13 +549,24 @@ export default function DashboardPage() {
                       </button>
                     ))}
                   </div>
-                  <Link
-                    href="/profile"
-                    className="text-sm text-primary hover:text-primary-dark flex items-center gap-1"
-                  >
-                    My posts
-                    <ArrowRight className="w-4 h-4" aria-hidden />
-                  </Link>
+                  <div className="flex items-center gap-3">
+                    {user?.userType === "ORGANIZATION" && (
+                      <Link
+                        href="/profile?tab=posts&compose=1"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-primary text-white hover:bg-primary-dark transition-colors"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden />
+                        Create post
+                      </Link>
+                    )}
+                    <Link
+                      href="/profile?tab=posts"
+                      className="text-sm text-primary hover:text-primary-dark flex items-center gap-1"
+                    >
+                      My posts
+                      <ArrowRight className="w-4 h-4" aria-hidden />
+                    </Link>
+                  </div>
                 </div>
                 <p className="text-xs text-gray-500 mb-4" title="How this feed is ordered">
                   Why you&apos;re seeing this: {feedWhyHint}
