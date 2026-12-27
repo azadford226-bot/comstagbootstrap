@@ -4,7 +4,9 @@
  * those uploads succeed instead of being rejected.
  */
 export const SERVER_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-export const PROFILE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+// The server accepts 5 MB, but uploads relayed through the Vercel proxy are capped at
+// 4.5 MB per request (multipart overhead included), so stay safely below that.
+export const PROFILE_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
 
 interface PrepareOptions {
   maxBytes: number;
