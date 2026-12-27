@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import Link from "next/link";
-import Image from "next/image";
+import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
 import { Building2, MapPin, Globe, Calendar, Briefcase, TrendingUp, Users, FileText, ArrowRight, Clock, DollarSign, Search, Megaphone, SlidersHorizontal, X, Sparkles, Plus } from "lucide-react";
 import { getProfile, OrganizationProfile, isOrganizationProfile } from "@/lib/api/profile";
 import { getPosts, Post } from "@/lib/api/posts";
@@ -270,9 +270,9 @@ export default function DashboardPage() {
               <div className="bg-white rounded-lg shadow-sm overflow-hidden">
                 {/* Cover / Banner */}
                 <div className="h-20 bg-gradient-to-r from-slate-200 via-slate-300 to-slate-200 relative">
-                  {profile?.coverImage && (
-                    <Image
-                      src={profile.coverImage}
+                  {(profile?.profileCoverId || profile?.coverImage) && (
+                    <AuthenticatedImage
+                      src={getMediaUrl((profile.profileCoverId || profile.coverImage)!)}
                       alt="Cover"
                       fill
                       className="object-cover"
@@ -282,10 +282,10 @@ export default function DashboardPage() {
 
                 {/* Profile Photo */}
                 <div className="px-4 -mt-12 relative z-10">
-                  {profile?.profileImage ? (
-                    <div className="relative w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden">
-                      <Image
-                        src={profile.profileImage}
+                  {profile?.profileImageId || profile?.profileImage ? (
+                    <div className="relative w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden bg-white">
+                      <AuthenticatedImage
+                        src={getMediaUrl((profile.profileImageId || profile.profileImage)!)}
                         alt={profile.displayName}
                         fill
                         className="object-cover"
@@ -905,8 +905,17 @@ export default function DashboardPage() {
                           href={`/organization/${partner.id}`}
                           className="flex flex-1 items-center gap-3 p-3 rounded-lg border border-gray-100 hover:border-primary/20 hover:bg-blue-50/30 transition-colors min-w-0"
                         >
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center flex-shrink-0">
-                            <Building2 className="w-5 h-5 text-primary" />
+                          <div className="relative w-10 h-10 rounded-full overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center flex-shrink-0">
+                            {partner.profileImageId ? (
+                              <AuthenticatedImage
+                                src={getMediaUrl(partner.profileImageId)}
+                                alt={partner.displayName}
+                                fill
+                                className="object-cover"
+                              />
+                            ) : (
+                              <Building2 className="w-5 h-5 text-primary" />
+                            )}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium text-gray-900 truncate">{partner.displayName}</div>
