@@ -198,6 +198,17 @@ export default function ProfilePage() {
     }
   }, [user, loadData]);
 
+  // Deep links such as /profile?tab=posts&compose=1 (from the dashboard "Create post" button).
+  const [composePost, setComposePost] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const timer = setTimeout(() => {
+      if (params.get("tab") === "posts") setActiveTab("posts");
+      if (params.get("compose") === "1") setComposePost(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
   const getIndustryName = (industryId: number | string) => {
     const industry = industries.find((ind) => ind.id === Number(industryId));
     return industry?.name || "Unknown";
@@ -758,6 +769,7 @@ export default function ProfilePage() {
                     enableCRUD={true}
                     onUpdate={loadData}
                     showFullContent={true}
+                    autoOpenComposer={composePost}
                   />
                 </div>
               )}
