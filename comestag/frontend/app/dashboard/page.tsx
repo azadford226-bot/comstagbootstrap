@@ -13,6 +13,7 @@ import { PostsFeed } from "@/components/ui/posts-feed";
 import { DashboardSkeleton } from "@/components/ui/skeleton";
 import { getMediaUrl } from "@/lib/api/media";
 import { getFollowingIds, getBookmarks } from "@/lib/api/social";
+import { DEV_MOCK_PROFILE, isDevMode } from "@/lib/dev-auth";
 
 const SPONSORED_DISMISS_KEY = "comestag_feed_sponsored_dismissed";
 const DISMISSED_PARTNERS_KEY = "comestag_dismissed_recommended_partners";
@@ -22,6 +23,7 @@ const showFeedSponsoredSlot =
 import Button from "@/components/atoms/button";
 import OnboardingChecklist from "@/components/molecules/onboarding-checklist";
 import DomainVerificationBanner from "@/components/molecules/domain-verification-banner";
+import BillingTrialBanner from "@/components/molecules/billing-trial-banner";
 
 export default function DashboardPage() {
   const { user } = useAuth(true);
@@ -59,6 +61,16 @@ export default function DashboardPage() {
   const loadDashboardData = async () => {
     try {
       setIsLoading(true);
+
+      if (isDevMode()) {
+        setProfile(DEV_MOCK_PROFILE);
+        setPosts([]);
+        setRfqs([]);
+        setRecommendedPartners([]);
+        setFollowingOrgIds(new Set());
+        setBookmarkedPostIds(new Set());
+        return;
+      }
 
       const [profileRes, postsRes, rfqsRes] = await Promise.all([
         getProfile(),
@@ -250,6 +262,7 @@ export default function DashboardPage() {
           <DashboardSkeleton />
         ) : (
           <div className="space-y-6">
+            {user?.userType === "ORGANIZATION" && <BillingTrialBanner />}
             <DomainVerificationBanner />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left Column - Company Profile Card */}

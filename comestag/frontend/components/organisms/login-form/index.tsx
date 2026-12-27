@@ -15,23 +15,11 @@ import {
   setUserType,
 } from "@/lib/secure-storage";
 import { isDevMode } from "@/lib/dev-auth";
-
-/**
- * Decode the account type embedded in a Comestag access token (JWT claim `user.type`).
- * Used to route token-based logins (ADMIN or OTP-bypass accounts) to the correct area.
- */
-function decodeUserTypeFromToken(token: string): string | null {
-  try {
-    const part = token.split(".")[1];
-    if (!part) return null;
-    let b64 = part.replace(/-/g, "+").replace(/_/g, "/");
-    while (b64.length % 4) b64 += "=";
-    const payload = JSON.parse(atob(b64));
-    return payload?.user?.type ?? null;
-  } catch {
-    return null;
-  }
-}
+import {
+  getTokenUserType,
+  isPendingAccount,
+  UNDER_REVIEW_PATH,
+} from "@/lib/auth/token-claims";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -100,7 +88,8 @@ export default function LoginForm() {
       setUserEmail(formData.email);
       setUserName(formData.email.split("@")[0]);
 
-      const accountType = decodeUserTypeFromToken(result.data.accessToken);
+      const accountType = getTokenUserType(result.data.accessToken);
+      const appHome = isPendingAccount(result.data.accessToken) ? UNDER_REVIEW_PATH : "/dashboard";
 
       // Fetch profile to get display name
       try {
@@ -127,10 +116,10 @@ export default function LoginForm() {
       // Route by the real account type (ORG/CONSUMER -> app dashboard, ADMIN -> admin).
       if (accountType === "ORG") {
         setUserType("ORGANIZATION");
-        router.push("/dashboard");
+        router.push(appHome);
       } else if (accountType === "CONSUMER") {
         setUserType("CONSUMER");
-        router.push("/dashboard");
+        router.push(appHome);
       } else {
         setUserType("ADMIN");
         router.push("/admin/dashboard");
@@ -326,7 +315,7 @@ export default function LoginForm() {
       return;
     }
 
-    router.push("/dashboard");
+    router.push(isPendingAccount(result.data.accessToken) ? UNDER_REVIEW_PATH : "/dashboard");
   };
 
   return (

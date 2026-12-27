@@ -8,6 +8,20 @@ const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   "";
 
+/**
+ * Relays the visitor's IP so backend rate limits apply per visitor rather than to
+ * the proxy's shared address. The backend trusts it only with the shared secret.
+ */
+function clientIpHeaders(request: NextRequest): Record<string, string> {
+  const secret = process.env.PROXY_SHARED_SECRET;
+  const ip =
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return secret && ip
+    ? { "X-Comestag-Client-IP": ip, "X-Comestag-Proxy-Secret": secret }
+    : {};
+}
+
 function missingBackendResponse() {
   const vercelEnv = process.env.VERCEL_ENV ?? "";
   return NextResponse.json(
@@ -54,6 +68,7 @@ export async function GET(
     if (authHeader) {
       headers["Authorization"] = authHeader;
     }
+    Object.assign(headers, clientIpHeaders(request));
 
     const response = await fetch(url, {
       method: "GET",
@@ -63,6 +78,19 @@ export async function GET(
     logger.debug("Proxy GET response received", { status: response.status });
 
     const contentType = response.headers.get("content-type");
+
+    // For Server-Sent Events (SSE) / live streams, stream the body directly without buffering
+    if (contentType && contentType.includes("text/event-stream")) {
+      return new NextResponse(response.body, {
+        status: response.status,
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache, no-transform",
+          "Connection": "keep-alive",
+          "X-Accel-Buffering": "no",
+        },
+      });
+    }
 
     // For media files (images, videos, etc.), return the binary data directly
     if (contentType && (contentType.startsWith("image/") || contentType.startsWith("video/") || contentType.startsWith("audio/"))) {
@@ -152,6 +180,7 @@ export async function POST(
     if (authHeader) {
       headers["Authorization"] = authHeader;
     }
+    Object.assign(headers, clientIpHeaders(request));
 
     const fetchOptions: RequestInit = {
       method: "POST",
@@ -269,6 +298,7 @@ export async function PUT(
     if (authHeader) {
       headers["Authorization"] = authHeader;
     }
+    Object.assign(headers, clientIpHeaders(request));
 
     const response = await fetch(url, {
       method: "PUT",
@@ -336,6 +366,7 @@ export async function DELETE(
     if (authHeader) {
       headers["Authorization"] = authHeader;
     }
+    Object.assign(headers, clientIpHeaders(request));
 
     const response = await fetch(url, {
       method: "DELETE",
@@ -415,6 +446,7 @@ export async function PATCH(
     if (authHeader) {
       headers["Authorization"] = authHeader;
     }
+    Object.assign(headers, clientIpHeaders(request));
 
     const response = await fetch(url, {
       method: "PATCH",

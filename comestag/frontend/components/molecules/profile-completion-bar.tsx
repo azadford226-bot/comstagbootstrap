@@ -14,28 +14,35 @@ export default function ProfileCompletionBar() {
   const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem(DISMISS_KEY) === "1") setHidden(true);
-    } catch {
-      /* ignore */
-    }
+    const timer = setTimeout(() => {
+      try {
+        if (localStorage.getItem(DISMISS_KEY) === "1") setHidden(true);
+      } catch {
+        /* ignore */
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if (hidden) return;
-    if (!getAccessToken()) {
-      setPct(null);
-      return;
-    }
+    if (!getAccessToken()) return;
+    let cancelled = false;
     getProfile()
       .then((res) => {
+        if (cancelled) return;
         if (res.success && res.data && isOrganizationProfile(res.data)) {
           setPct(organizationProfileCompletionPercent(res.data));
         } else {
           setPct(null);
         }
       })
-      .catch(() => setPct(null));
+      .catch(() => {
+        if (!cancelled) setPct(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [hidden]);
 
   if (hidden || pct === null || pct >= 80) return null;

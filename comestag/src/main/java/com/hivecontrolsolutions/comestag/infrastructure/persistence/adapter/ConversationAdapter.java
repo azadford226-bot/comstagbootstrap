@@ -87,8 +87,9 @@ public class ConversationAdapter implements ConversationPort {
     @Transactional
     public void updateLastMessage(UUID conversationId, UUID messageId) {
         repo.findById(conversationId).ifPresent(conv -> {
-            // This is handled by the database trigger, but we can update if needed
             conv.setLastMessageId(messageId);
+            // Drives "most recent first" ordering of the conversation list.
+            conv.setLastMessageTime(java.time.Instant.now());
             repo.save(conv);
         });
     }

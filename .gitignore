@@ -56,7 +56,7 @@ comestag/src/main/resources/static/
 logs/
 
 # Media files
-media/
+/media/
 
 # Test coverage
 coverage/

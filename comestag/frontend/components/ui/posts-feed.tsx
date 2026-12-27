@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect } from "react";
-import Image from "next/image";
+import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
 import Link from "next/link";
 import { Plus, Edit2, Trash2, X, Save, Upload, Heart, MessageCircle, Send as SendIcon, Bookmark, Share2 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
@@ -82,10 +82,10 @@ export const PostsFeed: React.FC<PostsFeedProps> = ({
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    if (formData.mediaIds.length + files.length > 20) {
+    if (formData.mediaIds.length + files.length > 10) {
       setError(
-        `Maximum 20 files allowed. You can add ${
-          20 - formData.mediaIds.length
+        `Maximum 10 files allowed. You can add ${
+          10 - formData.mediaIds.length
         } more.`
       );
       return;
@@ -263,7 +263,7 @@ export const PostsFeed: React.FC<PostsFeedProps> = ({
                     />
                   </label>
                   <p className="text-xs text-gray-500 mt-1">
-                    Max 20 files, 10MB each
+                    Max 10 files, 10MB each
                   </p>
 
                   {formData.mediaIds.length > 0 && (
@@ -273,7 +273,7 @@ export const PostsFeed: React.FC<PostsFeedProps> = ({
                           key={mediaId}
                           className="relative aspect-square bg-gray-200 rounded-lg overflow-hidden group"
                         >
-                          <Image
+                          <AuthenticatedImage
                             src={getMediaUrl(mediaId)}
                             alt={`Media ${index + 1}`}
                             fill
@@ -373,10 +373,12 @@ export const PostCard: React.FC<PostCardProps> = ({
 }) => {
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(post.reactionsCount || 0);
-  const [bookmarked, setBookmarked] = useState(initialBookmarked);
-  useEffect(() => {
-    setBookmarked(initialBookmarked);
-  }, [initialBookmarked, post.id]);
+  const [bookmarkedOverride, setBookmarkedOverride] = useState<{ postId: string; value: boolean } | null>(null);
+  const bookmarked =
+    bookmarkedOverride && bookmarkedOverride.postId === post.id
+      ? bookmarkedOverride.value
+      : initialBookmarked;
+  const setBookmarked = (value: boolean) => setBookmarkedOverride({ postId: post.id, value });
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<PostComment[]>([]);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);
@@ -480,7 +482,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               key={mediaId}
               className="relative aspect-video bg-gray-200 rounded overflow-hidden"
             >
-              <Image
+              <AuthenticatedImage
                 src={getMediaUrl(mediaId)}
                 alt={`Post media ${index + 1}`}
                 fill

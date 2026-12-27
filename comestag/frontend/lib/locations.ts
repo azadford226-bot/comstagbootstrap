@@ -33,50 +33,40 @@ export interface DynamicData {
   sizes: string[];
 }
 
-interface RestCountryResponse {
-  name: { common: string };
-  cca2: string;
-}
+const COUNTRIES_NOW_API = "https://countriesnow.space/api/v0.1/countries";
 
-// Fetch countries from REST Countries API
+// ISO 3166-1 alpha-2 codes for sovereign states and widely used territories.
+const COUNTRY_CODES = (
+  "AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ " +
+  "CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ " +
+  "FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO " +
+  "JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK " +
+  "ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PR " +
+  "PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG " +
+  "TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW"
+).split(" ");
+
+// Countries are resolved locally so signup never depends on a third-party API.
 export async function fetchCountries(): Promise<Country[]> {
   try {
-    const response = await fetch(
-      "https://restcountries.com/v3.1/all?fields=name,cca2"
-    );
-    const data: RestCountryResponse[] = await response.json();
-
-    const countries: Country[] = data
-      .map((country) => ({
-        name: country.name.common,
-        code: country.cca2,
-      }))
-      .filter((country) => {
-        // Filter out problematic country names or very small territories
-        const name = country.name;
-        // Skip countries with special characters that might cause API issues
-        if (name.includes('Å') || name.includes('Æ') || name.includes('Ø')) {
-          return false;
-        }
-        // Skip very small or disputed territories
-        const excludeList = [
-          'Bouvet Island',
-          'Christmas Island',
-          'Cocos',
-          'Heard Island',
-          'Norfolk Island',
-          'Svalbard',
-          'Jan Mayen',
-        ];
-        return !excludeList.some(excluded => name.includes(excluded));
-      })
-      .sort((a: Country, b: Country) => a.name.localeCompare(b.name));
-
-    return countries;
+    const displayNames = new Intl.DisplayNames(["en"], { type: "region" });
+    return COUNTRY_CODES.map((code) => ({
+      name: displayNames.of(code) ?? code,
+      code,
+    })).sort((a, b) => a.name.localeCompare(b.name));
   } catch (error) {
-    logger.error("Failed to fetch countries", error);
+    logger.error("Failed to build country list", error);
     return getDefaultCountries();
   }
+}
+
+async function fetchCountriesNow(path: string, params: Record<string, string>) {
+  const query = new URLSearchParams(params).toString();
+  const response = await fetch(`${COUNTRIES_NOW_API}/${path}/q?${query}`);
+  if (!response.ok) {
+    throw new Error(`Location lookup failed with status ${response.status}`);
+  }
+  return response.json();
 }
 
 // Fallback list of major countries
@@ -119,19 +109,12 @@ function getDefaultCountries(): Country[] {
 export async function fetchStatesByCountry(
   countryName: string
 ): Promise<string[]> {
-  try {
-    const response = await fetch(
-      "https://countriesnow.space/api/v0.1/countries/states",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ country: countryName }),
-      }
-    );
+  if (isDevMode()) {
+    return [];
+  }
 
-    const data = await response.json();
+  try {
+    const data = await fetchCountriesNow("states", { country: countryName });
 
     if (data.error === false && data.data?.states && Array.isArray(data.data.states)) {
       return data.data.states.map((state: State) => state.name).sort();
@@ -150,21 +133,10 @@ export async function fetchCitiesByState(
   stateName: string
 ): Promise<string[]> {
   try {
-    const response = await fetch(
-      "https://countriesnow.space/api/v0.1/countries/state/cities",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ 
-          country: countryName,
-          state: stateName 
-        }),
-      }
-    );
-
-    const data = await response.json();
+    const data = await fetchCountriesNow("state/cities", {
+      country: countryName,
+      state: stateName,
+    });
 
     if (data.error === false && data.data && Array.isArray(data.data)) {
       return data.data.sort();
@@ -182,25 +154,17 @@ export async function fetchCitiesByState(
 export async function fetchCitiesByCountry(
   countryName: string
 ): Promise<string[]> {
+  if (isDevMode()) {
+    return getDefaultCitiesByName(countryName);
+  }
+
   // If country name has special characters, use fallback immediately
   if (!countryName || countryName.includes('Å') || countryName.includes('Æ') || countryName.includes('Ø')) {
     return getDefaultCitiesByName(countryName);
   }
   
   try {
-    // Using Countries Now API for cities
-    const response = await fetch(
-      "https://countriesnow.space/api/v0.1/countries/cities",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ country: countryName }),
-      }
-    );
-
-    const data = await response.json();
+    const data = await fetchCountriesNow("cities", { country: countryName });
 
     if (data.error === false && data.data && Array.isArray(data.data) && data.data.length > 0) {
       return data.data.sort();

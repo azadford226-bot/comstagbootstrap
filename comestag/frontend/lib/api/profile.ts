@@ -1,6 +1,11 @@
 import { authenticatedGet, authenticatedPut } from "./api-client";
 import { logger } from "@/lib/logger";
 import { PROFILE_ENDPOINTS, MEDIA_ENDPOINTS } from "./endpoints";
+import {
+  prepareImageForUpload,
+  PROFILE_IMAGE_MAX_BYTES,
+  uploadErrorMessage,
+} from "@/lib/image-upload";
 
 // Profile types
 export interface UserProfile {
@@ -240,8 +245,12 @@ export async function uploadProfileImage(file: File) {
     logger.info("Uploading profile image");
 
     // Step 1: Upload the file to get media ID
+    const prepared = await prepareImageForUpload(file, {
+      maxBytes: PROFILE_IMAGE_MAX_BYTES,
+      maxDimension: 1600,
+    });
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", prepared);
 
     const { authenticatedFetch } = await import("./api-client");
 
@@ -257,7 +266,7 @@ export async function uploadProfileImage(file: File) {
       const error = await uploadResponse.json().catch(() => ({}));
       return {
         success: false,
-        message: error.message || "Image upload failed",
+        message: uploadErrorMessage(error, "Image upload failed"),
       };
     }
 
@@ -318,7 +327,7 @@ export async function uploadProfileImage(file: File) {
       });
       return {
         success: false,
-        message: error.message || `Profile image update failed (${updateResponse.status})`,
+        message: uploadErrorMessage(error, `Profile image update failed (${updateResponse.status})`),
       };
     }
 
@@ -347,8 +356,12 @@ export async function uploadCoverImage(file: File) {
     logger.info("Uploading cover image");
 
     // Step 1: Upload the file to get media ID
+    const prepared = await prepareImageForUpload(file, {
+      maxBytes: PROFILE_IMAGE_MAX_BYTES,
+      maxDimension: 2400,
+    });
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", prepared);
 
     const { authenticatedFetch } = await import("./api-client");
 
@@ -368,7 +381,7 @@ export async function uploadCoverImage(file: File) {
       });
       return {
         success: false,
-        message: error.message || `Cover image upload failed (${uploadResponse.status})`,
+        message: uploadErrorMessage(error, `Cover image upload failed (${uploadResponse.status})`),
       };
     }
 
@@ -428,7 +441,7 @@ export async function uploadCoverImage(file: File) {
       });
       return {
         success: false,
-        message: error.message || `Cover image update failed (${updateResponse.status})`,
+        message: uploadErrorMessage(error, `Cover image update failed (${updateResponse.status})`),
       };
     }
 

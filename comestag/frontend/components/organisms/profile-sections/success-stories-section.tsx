@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
+import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
 import { Plus, Edit2, Trash2, X, Save, XCircle } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -73,8 +73,8 @@ export const SuccessStoriesSection: React.FC<SuccessStoriesSectionProps> = ({
     const totalFiles =
       selectedFiles.length + files.length + formData.mediaIds.length;
 
-    if (totalFiles > 20) {
-      setError("Maximum 20 media files allowed");
+    if (totalFiles > 10) {
+      setError("Maximum 10 media files allowed");
       return;
     }
 
@@ -253,7 +253,7 @@ export const SuccessStoriesSection: React.FC<SuccessStoriesSectionProps> = ({
             {/* Media Upload */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Media (Optional - Up to 20 images/videos)
+                Media (Optional - Up to 10 images/videos)
               </label>
               <input
                 type="file"
@@ -274,7 +274,7 @@ export const SuccessStoriesSection: React.FC<SuccessStoriesSectionProps> = ({
                       key={index}
                       className="relative aspect-square rounded-lg overflow-hidden border-2 border-gray-300"
                     >
-                      <Image
+                      <AuthenticatedImage
                         src={url}
                         alt={`Preview ${index + 1}`}
                         fill
@@ -376,7 +376,7 @@ export const SuccessStoriesSection: React.FC<SuccessStoriesSectionProps> = ({
                       key={mediaId}
                       className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden"
                     >
-                      <Image
+                      <AuthenticatedImage
                         src={getMediaUrl(mediaId)}
                         alt="Story media"
                         fill

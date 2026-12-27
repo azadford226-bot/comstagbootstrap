@@ -123,7 +123,7 @@ public class OrganizationEntity {
                 .id(this.id)
                 .displayName(this.displayName)
                 .companyType(this.companyType)
-                .industry(this.industry.toDm())
+                .industry(this.industry == null ? null : this.industry.toDm())
                 .established(this.established)
                 .website(this.website)
                 .size(this.size)

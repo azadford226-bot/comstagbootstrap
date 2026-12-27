@@ -56,7 +56,7 @@ src/main/resources/static/
 logs/
 
 # Media files
-media/
+/media/
 
 # Environment
 .env

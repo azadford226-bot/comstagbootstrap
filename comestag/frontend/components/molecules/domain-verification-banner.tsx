@@ -5,11 +5,12 @@ import Link from "next/link";
 import { Globe, X, ShieldCheck } from "lucide-react";
 import { getProfile, isOrganizationProfile } from "@/lib/api/profile";
 import { listDomainVerifications } from "@/lib/domain-verification";
+import { getUserEmail } from "@/lib/secure-storage";
 
 const DISMISS_KEY = "comestag_domain_verify_banner_dismissed";
 
-function domainFromEmail(email: string): string | null {
-  const m = email.trim().match(/@([^@]+)$/);
+function domainFromEmail(email: string | null | undefined): string | null {
+  const m = email?.trim().match(/@([^@]+)$/);
   return m ? m[1].toLowerCase() : null;
 }
 
@@ -36,7 +37,8 @@ export default function DomainVerificationBanner() {
       return;
     }
 
-    const email = profileRes.data.email;
+    // The profile API does not include the account email; use the signed-in email.
+    const email = profileRes.data.email || getUserEmail();
     const domain = domainFromEmail(email);
     if (!domain) {
       setShow(false);
@@ -55,7 +57,10 @@ export default function DomainVerificationBanner() {
   }, []);
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   if (dismissed || !show) return null;

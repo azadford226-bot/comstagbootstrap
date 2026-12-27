@@ -56,9 +56,14 @@ export default function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    fetchUnreadCount();
+    const timer = setTimeout(() => {
+      void fetchUnreadCount();
+    }, 0);
     const interval = setInterval(fetchUnreadCount, 30000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
   }, [fetchUnreadCount]);
 
   useEffect(() => {

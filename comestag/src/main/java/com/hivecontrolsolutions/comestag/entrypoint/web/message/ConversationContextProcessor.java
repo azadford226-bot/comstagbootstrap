@@ -79,15 +79,18 @@ public class ConversationContextProcessor {
         String otherUserType = otherAccount != null ? otherAccount.getType().name() : "UNKNOWN";
 
         long unreadCount = messagePort.countUnreadMessages(conv.getId(), currentUserId);
+        var lastMessage = conv.getLastMessageId() == null
+                ? null
+                : messagePort.findById(conv.getLastMessageId()).orElse(null);
 
         return new ConversationResponse(
                 conv.getId(),
                 otherUserId,
                 otherUserName,
                 otherUserType,
-                null,
-                conv.getLastMessageTime(),
-                null,
+                lastMessage != null ? lastMessage.getContent() : null,
+                lastMessage != null ? lastMessage.getCreatedAt() : conv.getLastMessageTime(),
+                lastMessage != null ? lastMessage.getSenderId() : null,
                 unreadCount,
                 conv.getContextType(),
                 conv.getContextId(),

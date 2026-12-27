@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Star, MapPin, Globe, Calendar, UserPlus, UserCheck, Building2, FileText, Briefcase, MessageCircle, Activity, BadgeCheck } from "lucide-react";
-import Image from "next/image";
 import { getPublicProfile, getProfile, OrganizationProfile, isOrganizationProfile } from "@/lib/api/profile";
 import { getCapabilities, Capability } from "@/lib/api/capabilities";
 import {
@@ -227,7 +226,7 @@ export default function PublicOrganizationProfile() {
       {/* Cover Image */}
       <div className="relative h-64 bg-linear-to-r from-primary to-primary-dark">
         {(profile.profileCoverId || profile.coverImage) && (
-          <Image
+          <AuthenticatedImage
             src={getMediaUrl((profile.profileCoverId || profile.coverImage)!)}
             alt="Cover"
             fill
@@ -245,7 +244,7 @@ export default function PublicOrganizationProfile() {
             {/* Profile Image */}
             <div className="relative w-32 h-32 rounded-full border-4 border-white shadow-lg overflow-hidden bg-gray-200 shrink-0">
               {profile.profileImageId || profile.profileImage ? (
-                <Image
+                <AuthenticatedImage
                   src={getMediaUrl(
                     (profile.profileImageId || profile.profileImage)!
                   )}
@@ -691,7 +690,7 @@ export default function PublicOrganizationProfile() {
                               key={mediaId}
                               className="relative w-24 h-24 rounded overflow-hidden"
                             >
-                              <Image
+                              <AuthenticatedImage
                                 src={getMediaUrl(mediaId)}
                                 alt="Story media"
                                 fill
@@ -953,7 +952,7 @@ export default function PublicOrganizationProfile() {
                     <div className="bg-white rounded-lg shadow-2xl border-2 border-primary p-3 w-64">
                       {hoveredCert.imageId && (
                         <div className="relative h-32 mb-2 rounded overflow-hidden bg-gray-100">
-                          <Image
+                          <AuthenticatedImage
                             src={getMediaUrl(hoveredCert.imageId)}
                             alt={hoveredCert.title}
                             fill

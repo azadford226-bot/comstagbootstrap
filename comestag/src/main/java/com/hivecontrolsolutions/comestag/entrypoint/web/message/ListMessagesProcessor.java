@@ -5,11 +5,13 @@ import com.hivecontrolsolutions.comestag.base.stereotype.Processor;
 import com.hivecontrolsolutions.comestag.core.application.entity.PageResult;
 import com.hivecontrolsolutions.comestag.core.application.usecase.message.ListMessagesUseCase;
 import com.hivecontrolsolutions.comestag.core.domain.port.AccountPort;
+import com.hivecontrolsolutions.comestag.core.domain.port.ConversationPort;
 import com.hivecontrolsolutions.comestag.entrypoint.entity.message.MessageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,7 @@ public class ListMessagesProcessor {
 
     private final ListMessagesUseCase useCase;
     private final AccountPort accountPort;
+    private final ConversationPort conversationPort;
 
     @PreAuthorize("hasAnyRole('CONSUMER','ORG') and hasAuthority('Profile_ACTIVE')")
     @GetMapping("/{conversationId}/messages")
@@ -37,6 +40,14 @@ public class ListMessagesProcessor {
             @PathVariable UUID conversationId,
             @Min(0) @Max(100) @RequestParam(defaultValue = "0") int page,
             @Min(1) @Max(100) @RequestParam(defaultValue = "100") int size) {
+
+        var conversation = conversationPort.findById(conversationId).orElse(null);
+        if (conversation == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!conversation.getParticipant1Id().equals(currentUserId) && !conversation.getParticipant2Id().equals(currentUserId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
 
         var input = new ListMessagesUseCase.Input(conversationId, page, size);
         var result = useCase.execute(input);

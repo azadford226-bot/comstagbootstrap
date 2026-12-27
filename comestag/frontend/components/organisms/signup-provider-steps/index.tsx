@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import FormInput from "@/components/atoms/form_input";
 import type { CompanyType } from "@/lib/api/auth";
@@ -32,13 +32,22 @@ export function Step1({
   /** Set when user chose a role on /signup/organization-type */
   companyTypePreset?: CompanyType | null;
 }) {
+  const [latestEstablishmentDate, setLatestEstablishmentDate] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLatestEstablishmentDate(new Date().toISOString().split("T")[0]);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <div className="max-w-[646px] mx-auto">
       <h3 className="text-[24px] font-semibold text-text-dark mb-2">
         Organization Details
       </h3>
       <p className="text-[16px] font-light text-text-dark mb-[75px]">
-        Let&apos;s start with your the basics info about the organization
+        Let&apos;s start with the basic information about your organization
       </p>
 
       <div className="flex flex-col gap-[27px]">
@@ -114,7 +123,8 @@ export function Step1({
           name="establishmentDate"
           value={formData.establishmentDate as string}
           onChange={onChange}
-          max={new Date().toISOString().split('T')[0]}
+          required
+          max={latestEstablishmentDate || undefined}
         />
 
         <FormInput

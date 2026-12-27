@@ -97,26 +97,11 @@ docker run -p 3000:3000 comestag:latest
 
 ## 🌐 Deployment
 
-### Frontend (Vercel)
-
-The frontend can be deployed to Vercel. See [VERCEL_DEPLOYMENT.md](comestag/VERCEL_DEPLOYMENT.md) for detailed instructions.
-
-### Backend (Separate Platform Required)
-
-Since Vercel doesn't support Java/Spring Boot, deploy the backend separately:
-
-**Recommended: Railway** (Easiest)
-- Quick setup with GitHub integration
-- Built-in PostgreSQL database
-- Free tier available
-
-**Quick Start**: See [BACKEND_DEPLOYMENT_QUICK.md](comestag/BACKEND_DEPLOYMENT_QUICK.md)
-
-**Full Guide**: See [BACKEND_DEPLOYMENT.md](comestag/BACKEND_DEPLOYMENT.md) for:
-- Railway (Recommended)
-- Render
-- Fly.io
-- Docker deployments
+For the Vercel frontend and Railway backend, use the
+[deployment guide](comestag/VERCEL_DEPLOYMENT.md). It documents required
+configuration, migration precautions, and outstanding launch checks. The
+backend-only Railway image is `comestag/Dockerfile.railway`; the unified
+Docker commands above are not the Vercel/Railway deployment.
 
 ## 📝 License
 

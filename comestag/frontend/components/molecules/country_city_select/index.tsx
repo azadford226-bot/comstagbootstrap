@@ -16,7 +16,7 @@ interface CountryCitySelectProps {
   stateValue?: string;
   cityName?: string;
   cityValue: string;
-  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  onChange: (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => void;
   required?: boolean;
 }
 
@@ -155,6 +155,19 @@ export default function CountryCitySelect({
         <label className="text-[20px] font-semibold text-text-dark">
           City {required && <span>*</span>}
         </label>
+        {/* Free-text entry keeps the form usable when no city list is available. */}
+        {countryValue && !isLoadingStates && !isLoadingCities && cities.length === 0 && (states.length === 0 || stateValue) ? (
+          <input
+            type="text"
+            name={cityName}
+            value={cityValue}
+            onChange={onChange}
+            required={required}
+            maxLength={100}
+            placeholder="Enter your city"
+            className="bg-[#e3e3e3] rounded-[10px] px-5 py-[15px] text-[15px] font-extralight text-text-dark outline-none h-12"
+          />
+        ) : (
         <select
           name={cityName}
           value={cityValue}
@@ -179,6 +192,7 @@ export default function CountryCitySelect({
             </option>
           ))}
         </select>
+        )}
       </div>
     </div>
   );

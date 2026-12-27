@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus, X, Upload, XCircle, Edit2 } from "lucide-react";
 import { uploadSuccessStoryMedia } from "@/lib/api/media";
-import Image from "next/image";
+import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
 import { getMediaUrl } from "@/lib/api/media";
 
 export interface SuccessStory {
@@ -40,8 +40,8 @@ export default function SuccessStoryUploader({
     const files = Array.from(e.target.files || []);
     const totalFiles = selectedFiles.length + files.length;
 
-    if (totalFiles > 20) {
-      setUploadError("Maximum 20 files allowed");
+    if (totalFiles > 10) {
+      setUploadError("Maximum 10 files allowed");
       return;
     }
 
@@ -232,7 +232,7 @@ export default function SuccessStoryUploader({
                       key={idx}
                       className="relative w-16 h-16 rounded overflow-hidden"
                     >
-                      <Image
+                      <AuthenticatedImage
                         src={getMediaUrl(mediaId)}
                         alt="Story media"
                         fill
@@ -310,7 +310,7 @@ export default function SuccessStoryUploader({
                     key={idx}
                     className="relative aspect-square rounded overflow-hidden"
                   >
-                    <Image
+                    <AuthenticatedImage
                       src={url}
                       alt={`Preview ${idx + 1}`}
                       fill

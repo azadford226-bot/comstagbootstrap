@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
 import { Plus, Edit2, Trash2, X, Save, Upload, BadgeCheck } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
@@ -223,7 +222,7 @@ export const CertificatesSection: React.FC<CertificatesSectionProps> = ({
                 <div className="shrink-0">
                   {previewUrl ? (
                     <div className="relative w-32 h-32 border-2 border-gray-300 rounded-lg overflow-hidden">
-                      <Image
+                      <AuthenticatedImage
                         src={previewUrl}
                         alt="Preview"
                         fill

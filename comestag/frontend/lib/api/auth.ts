@@ -652,9 +652,20 @@ export async function changePassword(
 }
 
 /**
- * Refresh Access Token - Get new access token using refresh token
+ * Refresh Access Token - Get new access token using refresh token.
+ * Refresh tokens are single-use, so concurrent callers share one request; a second
+ * request with the already-rotated token would fail and sign the user out.
  */
-export async function refreshAccessToken(): Promise<
+let refreshInFlight: Promise<ApiResponse<RefreshTokenResponse>> | null = null;
+
+export function refreshAccessToken(): Promise<ApiResponse<RefreshTokenResponse>> {
+  refreshInFlight ??= requestTokenRefresh().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+async function requestTokenRefresh(): Promise<
   ApiResponse<RefreshTokenResponse>
 > {
   try {

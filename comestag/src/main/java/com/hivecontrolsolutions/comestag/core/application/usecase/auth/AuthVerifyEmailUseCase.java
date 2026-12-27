@@ -6,9 +6,13 @@ import com.hivecontrolsolutions.comestag.base.stereotype.UseCase;
 import com.hivecontrolsolutions.comestag.core.application.entity.input.AuthVerifyOtpInput;
 import com.hivecontrolsolutions.comestag.core.application.service.OtpService;
 import com.hivecontrolsolutions.comestag.core.domain.model.VerificationCodeDm;
+import com.hivecontrolsolutions.comestag.core.domain.model.enums.AccountStatus;
+import com.hivecontrolsolutions.comestag.core.domain.model.enums.AccountType;
 import com.hivecontrolsolutions.comestag.core.domain.port.AccountPort;
+import com.hivecontrolsolutions.comestag.core.domain.port.OrganizationPort;
 import com.hivecontrolsolutions.comestag.core.domain.port.VerificationCodePort;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -22,6 +26,10 @@ public class AuthVerifyEmailUseCase implements Usecase<AuthVerifyOtpInput, Void>
     private final AccountPort accountPort;
     private final VerificationCodePort verificationCodePort;
     private final OtpService otpService;
+    private final OrganizationPort organizationPort;
+
+    @Value("${app.organizations.auto-approve-on-email-verification:true}")
+    private boolean autoApproveOrganizations;
 
     @Transactional
     @Override
@@ -40,6 +48,12 @@ public class AuthVerifyEmailUseCase implements Usecase<AuthVerifyOtpInput, Void>
 
         if (!accountDm.getEmailVerified()) {
             accountPort.verifyEmail(accountDm.getId());
+        }
+
+        // Organizations otherwise wait for an administrator; confirming the email is enough here.
+        if (autoApproveOrganizations && accountDm.getType() == AccountType.ORG && accountDm.isPending()) {
+            organizationPort.approve(accountDm.getId());
+            accountPort.activate(AccountStatus.ACTIVE, accountDm.getId());
         }
         return null;
     }

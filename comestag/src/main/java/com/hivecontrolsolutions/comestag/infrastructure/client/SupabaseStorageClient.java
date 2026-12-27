@@ -14,8 +14,11 @@ import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.util.UriBuilder;
 
 import java.io.IOException;
+import java.net.URI;
+import java.util.Locale;
 import java.util.UUID;
 
 @Client
@@ -29,6 +32,7 @@ public class SupabaseStorageClient implements FileStoragePort {
     private WebClient webClient() {
         return WebClient.builder()
                 .baseUrl(supabaseProperties.url() + "/storage/v1")
+                .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024))
                 .defaultHeader("apikey", supabaseProperties.serviceKey())
                 .defaultHeader("Authorization", "Bearer " + supabaseProperties.serviceKey())
                 .build();
@@ -53,9 +57,7 @@ public class SupabaseStorageClient implements FileStoragePort {
         WebClient client = webClient();
 
         client.post()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/object/{bucket}/{path}")
-                        .build(supabaseProperties.storage().bucket(), objectPath))
+                .uri(uriBuilder -> objectUri(uriBuilder, objectPath))
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(BodyInserters.fromMultipartData(bodyBuilder.build()))
                 .retrieve()
@@ -91,9 +93,7 @@ public class SupabaseStorageClient implements FileStoragePort {
 
         WebClient client = webClient();
         client.delete()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/object/{bucket}/{path}")
-                        .build(supabaseProperties.storage().bucket(), objectPath))
+                .uri(uriBuilder -> objectUri(uriBuilder, objectPath))
                 .retrieve()
                 .bodyToMono(Void.class)
                 .block();
@@ -106,9 +106,7 @@ public class SupabaseStorageClient implements FileStoragePort {
         WebClient client = webClient();
 
         byte[] bytes = client.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/object/{bucket}/{path}")
-                        .build(supabaseProperties.storage().bucket(), objectPath))
+                .uri(uriBuilder -> objectUri(uriBuilder, objectPath))
                 .retrieve()
                 .bodyToMono(byte[].class)
                 .block();
@@ -116,11 +114,27 @@ public class SupabaseStorageClient implements FileStoragePort {
         return new ByteArrayResource(bytes);
     }
 
+    /**
+     * Builds /object/{bucket}/{a}/{b}/... encoding each segment separately; encoding the
+     * whole object path as one variable would turn its folder separators into %2F.
+     */
+    private URI objectUri(UriBuilder uriBuilder, String objectPath) {
+        String[] segments = objectPath.split("/");
+        StringBuilder template = new StringBuilder("/object/{bucket}");
+        Object[] values = new Object[segments.length + 1];
+        values[0] = supabaseProperties.storage().bucket();
+        for (int i = 0; i < segments.length; i++) {
+            template.append("/{s").append(i).append('}');
+            values[i + 1] = segments[i];
+        }
+        return uriBuilder.path(template.toString()).build(values);
+    }
 
     private String guessExtension(String originalName) {
         if (originalName == null) return null;
         int idx = originalName.lastIndexOf('.');
         if (idx == -1) return null;
-        return originalName.substring(idx + 1);
+        String ext = originalName.substring(idx + 1).toLowerCase(Locale.ROOT);
+        return ext.matches("[a-z0-9]{1,10}") ? ext : null;
     }
 }

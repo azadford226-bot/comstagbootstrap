@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Star, MapPin, Globe, Calendar, MessageSquare } from "lucide-react";
-import Image from "next/image";
 import {
   getPublicProfile,
   ConsumerProfile,
@@ -218,7 +217,7 @@ export default function PublicProfilePage() {
         <div className="relative">
           {orgProfile.profileCoverId || orgProfile.coverImage ? (
             <div className="w-full h-64 relative">
-              <Image
+              <AuthenticatedImage
                 src={getMediaUrl(
                   (orgProfile.profileCoverId || orgProfile.coverImage)!
                 )}
@@ -469,7 +468,7 @@ export default function PublicProfilePage() {
                     >
                       {hoveredCert.imageId && (
                         <div className="relative h-32 mb-3 rounded overflow-hidden">
-                          <Image
+                          <AuthenticatedImage
                             src={getMediaUrl(hoveredCert.imageId)}
                             alt={hoveredCert.title}
                             fill
@@ -578,7 +577,7 @@ export default function PublicProfilePage() {
                                       key={mediaId}
                                       className="relative w-32 h-32 rounded overflow-hidden"
                                     >
-                                      <Image
+                                      <AuthenticatedImage
                                         src={getMediaUrl(mediaId)}
                                         alt="Story media"
                                         fill

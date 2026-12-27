@@ -5,10 +5,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +22,27 @@ class AuthProcessorIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Test
+    void unknownRoute_returnsNotFoundInsteadOfServerError() throws Exception {
+        mockMvc.perform(get("/does-not-exist.txt"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void malformedJsonBody_returnsBadRequest() throws Exception {
+        mockMvc.perform(post("/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{not-json"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(authorities = {"ROLE_ORG", "Profile_PENDING"})
+    void pendingOrganization_onActiveOnlyEndpoint_returnsForbiddenInsteadOfServerError() throws Exception {
+        mockMvc.perform(get("/v1/post/list"))
+                .andExpect(status().isForbidden());
+    }
 
     @Test
     void registerOrg_validPayload_returnsCreated() throws Exception {

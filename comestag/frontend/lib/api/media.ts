@@ -1,10 +1,15 @@
-import { authenticatedGet } from "./api-client";
+import { apiUrl, authenticatedGet } from "./api-client";
 import { logger } from "@/lib/logger";
 import { MEDIA_ENDPOINTS } from "./endpoints";
+import {
+  prepareImageForUpload,
+  PROFILE_IMAGE_MAX_BYTES,
+  uploadErrorMessage,
+} from "@/lib/image-upload";
 
 /**
  * Upload media files for success story
- * Accepts multiple files (up to 20 files, 10MB each)
+ * Accepts multiple files (up to 10 files, 10MB each)
  * Returns array of media IDs
  */
 export async function uploadSuccessStoryMedia(files: File | File[]) {
@@ -17,10 +22,10 @@ export async function uploadSuccessStoryMedia(files: File | File[]) {
     });
 
     // Validate file count
-    if (fileArray.length > 20) {
+    if (fileArray.length > 10) {
       return {
         success: false,
-        message: "Maximum 20 files allowed per upload",
+        message: "Maximum 10 files allowed per upload",
         data: { mediaIds: [] },
       };
     }
@@ -53,7 +58,7 @@ export async function uploadSuccessStoryMedia(files: File | File[]) {
       const error = await response.json().catch(() => ({}));
       return {
         success: false,
-        message: error.message || "Media upload failed",
+        message: uploadErrorMessage(error, "Media upload failed"),
         data: { mediaIds: [] },
       };
     }
@@ -91,7 +96,7 @@ export async function uploadSuccessStoryMedia(files: File | File[]) {
 
 /**
  * Upload media files for posts
- * Accepts multiple files (up to 20 files, 10MB each)
+ * Accepts multiple files (up to 10 files, 10MB each)
  * Returns array of media IDs
  */
 export async function uploadPostMedia(files: File | File[]) {
@@ -104,10 +109,10 @@ export async function uploadPostMedia(files: File | File[]) {
     });
 
     // Validate file count
-    if (fileArray.length > 20) {
+    if (fileArray.length > 10) {
       return {
         success: false,
-        message: "Maximum 20 files allowed per upload",
+        message: "Maximum 10 files allowed per upload",
         data: { mediaIds: [] },
       };
     }
@@ -140,7 +145,7 @@ export async function uploadPostMedia(files: File | File[]) {
       const error = await response.json().catch(() => ({}));
       return {
         success: false,
-        message: error.message || "Media upload failed",
+        message: uploadErrorMessage(error, "Media upload failed"),
         data: { mediaIds: [] },
       };
     }
@@ -201,7 +206,7 @@ export async function uploadCertificateMedia(file: File) {
       });
       return {
         success: false,
-        message: error.message || "Media upload failed",
+        message: uploadErrorMessage(error, "Media upload failed"),
       };
     }
 
@@ -247,8 +252,12 @@ export async function uploadProfileMedia(file: File) {
   try {
     logger.info("Uploading profile image");
 
+    const prepared = await prepareImageForUpload(file, {
+      maxBytes: PROFILE_IMAGE_MAX_BYTES,
+      maxDimension: 1600,
+    });
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", prepared);
 
     const { authenticatedFetch } = await import("./api-client");
 
@@ -261,7 +270,7 @@ export async function uploadProfileMedia(file: File) {
       const error = await response.json().catch(() => ({}));
       return {
         success: false,
-        message: error.message || "Profile image upload failed",
+        message: uploadErrorMessage(error, "Profile image upload failed"),
       };
     }
 
@@ -287,8 +296,12 @@ export async function uploadCoverMedia(file: File) {
   try {
     logger.info("Uploading cover image");
 
+    const prepared = await prepareImageForUpload(file, {
+      maxBytes: PROFILE_IMAGE_MAX_BYTES,
+      maxDimension: 2400,
+    });
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", prepared);
 
     const { authenticatedFetch } = await import("./api-client");
 
@@ -301,7 +314,7 @@ export async function uploadCoverMedia(file: File) {
       const error = await response.json().catch(() => ({}));
       return {
         success: false,
-        message: error.message || "Cover image upload failed",
+        message: uploadErrorMessage(error, "Cover image upload failed"),
       };
     }
 
@@ -331,7 +344,7 @@ export async function getMedia(imageId: string) {
 /**
  * Get media URL from imageId
  * Handles data URIs, absolute URLs, and backend media IDs
- * Routes through proxy to include authentication headers
+ * Media IDs use the backend origin when configured; callers must authenticate reads.
  */
 export function getMediaUrl(imageId: string): string {
   // If imageId is already a full URL or data URI, return it directly
@@ -344,9 +357,9 @@ export function getMediaUrl(imageId: string): string {
     return imageId;
   }
 
-  // Route through proxy to include authentication headers
-  // Media endpoints require authentication
-  return `${MEDIA_ENDPOINTS.BY_ID(imageId)}`;
+  const directBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  if (directBase) return `${directBase}${MEDIA_ENDPOINTS.BY_ID(imageId)}`;
+  return apiUrl(MEDIA_ENDPOINTS.BY_ID(imageId));
 }
 
 /**
@@ -370,7 +383,7 @@ export async function updateProfileImage(mediaId: string) {
       const error = await response.json().catch(() => ({}));
       return {
         success: false,
-        message: error.message || "Failed to update profile image",
+        message: uploadErrorMessage(error, "Failed to update profile image"),
       };
     }
 
@@ -410,7 +423,7 @@ export async function updateProfileCover(mediaId: string) {
       const error = await response.json().catch(() => ({}));
       return {
         success: false,
-        message: error.message || "Failed to update profile cover",
+        message: uploadErrorMessage(error, "Failed to update profile cover"),
       };
     }
 

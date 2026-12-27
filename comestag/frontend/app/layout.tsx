@@ -4,6 +4,7 @@ import Navbar from "@/components/molecules/navbar";
 import ConditionalFooter from "@/components/molecules/conditional-footer";
 import VercelAnalytics from "@/components/vercel-analytics";
 import { ToastProvider } from "@/components/ui/toast";
+import PendingAccountGuard from "@/components/pending-account-guard";
 
 // Using system fonts instead of Google Fonts to avoid network issues during build
 // Font variables will use CSS fallbacks
@@ -38,6 +39,7 @@ export default function RootLayout({
             Skip to main content
           </a>
           <Navbar />
+          <PendingAccountGuard />
           <main id="main-content">{children}</main>
           <ConditionalFooter />
           <VercelAnalytics />

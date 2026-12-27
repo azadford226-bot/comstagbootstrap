@@ -45,6 +45,11 @@ public class MessageSseRegistry {
         });
     }
 
+    public boolean isConnected(UUID accountId) {
+        var list = emitters.get(accountId);
+        return list != null && !list.isEmpty();
+    }
+
     private void remove(UUID accountId, SseEmitter emitter) {
         var list = emitters.get(accountId);
         if (list == null) return;

@@ -17,6 +17,8 @@ import { Upload, X, Plus } from "lucide-react";
 import { mockApiResponse, mockProfile } from "@/lib/dev-mock-api";
 import { getMediaUrl } from "@/lib/api/media";
 import { AuthenticatedImage } from "@/components/atoms/authenticated-image";
+import { isPendingAccount, UNDER_REVIEW_PATH } from "@/lib/auth/token-claims";
+import { getAccessToken } from "@/lib/secure-storage";
 
 export default function EditProfilePage() {
   const router = useRouter();
@@ -170,7 +172,7 @@ export default function EditProfilePage() {
 
       setSuccess(true);
       setTimeout(() => {
-        router.push("/profile");
+        router.push(isPendingAccount(getAccessToken()) ? UNDER_REVIEW_PATH : "/profile");
       }, 1500);
     } catch (error) {
       logger.error("Profile update failed", error);

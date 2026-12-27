@@ -9,6 +9,7 @@ import com.hivecontrolsolutions.comestag.infrastructure.persistence.entity.Indus
 import com.hivecontrolsolutions.comestag.infrastructure.persistence.entity.OrganizationEntity;
 import com.hivecontrolsolutions.comestag.infrastructure.persistence.repo.OrganizationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,7 @@ public class OrganizationAdapter implements OrganizationPort {
         return repo.save(e).toDm();
     }
 
+    @Transactional(readOnly = true)
     @Override
     public Optional<OrganizationDm> getById(UUID id) {
         return repo.findById(id).map(OrganizationEntity::toDm);
@@ -76,19 +78,28 @@ public class OrganizationAdapter implements OrganizationPort {
         repo.incrementViews(orgId);
     }
     
+    @Transactional(readOnly = true)
     @Override
     public org.springframework.data.domain.Page<OrganizationDm> findAll(int page, int size) {
         return repo.findAll(org.springframework.data.domain.PageRequest.of(page, size))
                 .map(OrganizationEntity::toDm);
     }
 
+    @Transactional(readOnly = true)
     @Override
     public org.springframework.data.domain.Page<OrganizationDm> search(UUID excludeAccountId, String query, int page, int size) {
-        return repo.searchApproved(excludeAccountId, query == null ? "" : query.trim(),
-                        org.springframework.data.domain.PageRequest.of(page, size))
+        String trimmed = query == null ? "" : query.trim();
+        var pageable = org.springframework.data.domain.PageRequest.of(page, size);
+        if (trimmed.isEmpty()) {
+            return repo.findApprovedExcluding(excludeAccountId, pageable)
+                    .map(OrganizationEntity::toDm);
+        }
+        String pattern = "%" + trimmed.toLowerCase(java.util.Locale.ROOT) + "%";
+        return repo.searchApprovedByName(excludeAccountId, pattern, pageable)
                 .map(OrganizationEntity::toDm);
     }
     
+    @Transactional(readOnly = true)
     @Override
     public org.springframework.data.domain.Page<OrganizationDm> findPending(int page, int size) {
         return repo.findPending(org.springframework.data.domain.PageRequest.of(page, size))

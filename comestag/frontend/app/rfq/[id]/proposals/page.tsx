@@ -77,7 +77,11 @@ export default function RfqProposalsPage() {
   }, [rfqId, page])
 
   useEffect(() => {
-    if (rfqId) fetchData()
+    if (!rfqId) return
+    const timer = setTimeout(() => {
+      void fetchData()
+    }, 0)
+    return () => clearTimeout(timer)
   }, [rfqId, fetchData])
 
   const handleAward = async (organizationId: string) => {

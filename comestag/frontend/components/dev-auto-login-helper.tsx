@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { initDevAuth, isDevMode } from "@/lib/dev-auth";
 import { useAuth } from "@/hooks/use-auth";
 import { Shield, Building2, LogIn, X, ChevronDown } from "lucide-react";
+
+const emptySubscribe = () => () => {};
 
 /**
  * Dev Auto-Login Helper Component
@@ -18,14 +20,10 @@ import { Shield, Building2, LogIn, X, ChevronDown } from "lucide-react";
 export default function DevAutoLoginHelper() {
   const router = useRouter();
   const { isAuthenticated } = useAuth(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
   
   useEffect(() => {
     if (process.env.NODE_ENV !== "development" || typeof window === "undefined") {

@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/lib/auth/logout";
+import { isAwaitingApproval } from "@/lib/auth/pending-guard";
+import {
+  isPathAllowedWhilePending,
+  UNDER_REVIEW_PATH,
+} from "@/lib/auth/token-claims";
 import {
   getAccessToken,
   setAccessToken,
@@ -25,12 +30,13 @@ interface User {
 
 export function useAuth(requireAuth = true) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const checkAuth = async () => {
-      const accessToken = getAccessToken();
+      let accessToken = getAccessToken();
       const userEmail = getUserEmail();
       const userName = getUserName();
       let userType = getUserType();
@@ -42,6 +48,14 @@ export function useAuth(requireAuth = true) {
         setIsLoading(false);
         return;
       }
+
+      // Organizations awaiting approval cannot use the app.
+      if (requireAuth && !isPathAllowedWhilePending(pathname) && (await isAwaitingApproval())) {
+        router.replace(UNDER_REVIEW_PATH);
+        setIsLoading(false);
+        return;
+      }
+      accessToken = getAccessToken() ?? accessToken;
 
       // If userType is missing, fetch it from profile
       if (!userType && accessToken) {
@@ -87,7 +101,7 @@ export function useAuth(requireAuth = true) {
     };
 
     checkAuth();
-  }, [router, requireAuth]);
+  }, [router, requireAuth, pathname]);
 
   const handleLogout = async () => {
     await logout();
